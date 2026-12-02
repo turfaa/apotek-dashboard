@@ -34,6 +34,7 @@ import { SlipPdfButton, SlipsZipButton } from "./slip-download"
 import { BIFASTDownloadButton } from "./bifast-download"
 import { JournalStatusBadge } from "./journal"
 import { PostJournalDialog } from "./post-journal-dialog"
+import { BulkPostJournalButton } from "./bulk-post-journal-dialog"
 
 interface SnapshotsPageClientProps {
     employeesPromise: Promise<Employee[]>
@@ -134,6 +135,15 @@ function SnapshotsPageClientContent({
                                     month={searchParams.month}
                                     employeeID={employeeID}
                                     disabled={loading || snapshots.length === 0}
+                                />
+                            )}
+                            {!isPrintMode && (
+                                <BulkPostJournalButton
+                                    snapshots={snapshots}
+                                    employeeName={employeeName}
+                                    monthName={monthName}
+                                    onPosted={() => reloadSnapshots()}
+                                    disabled={loading}
                                 />
                             )}
                             {!isPrintMode && (

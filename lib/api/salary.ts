@@ -542,6 +542,35 @@ export async function getSalarySnapshotJournal(snapshotID: number): Promise<Sala
     return convertSalarySnapshotJournal(await res.json())
 }
 
+// The journal of each snapshot, or the error loading it, by snapshot id.
+export type SalarySnapshotJournalResult =
+    | { journal: SalarySnapshotJournal; error: null }
+    | { journal: null; error: unknown }
+
+// Gets several snapshots' journals, from the browser, a few at a time. A
+// snapshot whose journal fails to load has its error instead.
+export async function getSalarySnapshotJournals(
+    snapshotIDs: number[],
+    concurrency = 4,
+): Promise<Map<number, SalarySnapshotJournalResult>> {
+    const results = new Map<number, SalarySnapshotJournalResult>()
+    let next = 0
+
+    const worker = async () => {
+        while (next < snapshotIDs.length) {
+            const id = snapshotIDs[next++]
+            try {
+                results.set(id, { journal: await getSalarySnapshotJournal(id), error: null })
+            } catch (error) {
+                results.set(id, { journal: null, error })
+            }
+        }
+    }
+
+    await Promise.all(Array.from({ length: Math.min(concurrency, snapshotIDs.length) }, worker))
+    return results
+}
+
 // Posts a snapshot to the Vmedis journal with the chosen utang repayments,
 // or, once anything is posted, sends again only the entries that failed. It
 // resolves with the journal after the attempt, whatever each entry's outcome.

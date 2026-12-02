@@ -22,6 +22,7 @@ import {
     getSalaryExtraInfos,
     getSalarySnapshots,
     getSalarySnapshotJournal,
+    getSalarySnapshotJournals,
     getBIFASTPreview,
     getBIFASTParticipants,
     getBankAccount,
@@ -603,6 +604,19 @@ export function useSalarySnapshotJournal(snapshotID: number | undefined) {
         {
             ...salarySWRConfig,
             onError: (error) => console.error("Failed to load snapshot journal:", error),
+        },
+    )
+}
+
+// The journals of several snapshots, for posting them in bulk. Loads nothing
+// while snapshotIDs is undefined.
+export function useSalarySnapshotJournals(snapshotIDs: number[] | undefined) {
+    return useSWR(
+        snapshotIDs !== undefined ? ["salary-snapshot-journals", ...snapshotIDs] : null,
+        ([, ...ids]) => getSalarySnapshotJournals(ids as number[]),
+        {
+            ...salarySWRConfig,
+            onError: (error) => console.error("Failed to load snapshot journals:", error),
         },
     )
 }
