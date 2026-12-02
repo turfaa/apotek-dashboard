@@ -28,6 +28,7 @@ import { useSalarySnapshotJournals } from "@/lib/api/hooks"
 import {
     SalaryApiError,
     SalarySnapshot,
+    SalaryJournalLine,
     SalarySnapshotJournal,
     SalarySnapshotJournalResult,
     postSalarySnapshotJournal,
@@ -39,8 +40,9 @@ import { JournalStatusBadge } from "./journal"
 // "Posting Massal ke Jurnal": a checklist of the listed snapshots that aren't
 // fully posted to the Vmedis journal, posted one after another with the same
 // HRIS request as the single-snapshot dialog. A snapshot posted the first
-// time posts its salary entry and every utang repayment that can be posted;
-// a partly posted one sends its failed entries again.
+// time posts its salary entry and the ticked utang repayments (every one that
+// can be posted, by default); a partly posted one sends its failed entries
+// again.
 
 interface BulkPostJournalButtonProps {
     // The snapshots listed on the page.
@@ -137,10 +139,26 @@ function buildRows(snapshots: SalarySnapshot[], results: Map<number, SalarySnaps
     return rows
 }
 
+// The key of an utang component of a snapshot, in the unticked utang set.
+function debtKey(snapshotID: number, componentIndex: number): string {
+    return `${snapshotID}:${componentIndex}`
+}
+
+// The utang lines a first post of the row sends: the postable ones not
+// unticked.
+function tickedDebts(row: Row, uncheckedDebts: Set<string>): SalaryJournalLine[] {
+    if (!row.journal || !row.firstPost) return []
+    return row.journal.lines.filter(
+        (line) =>
+            line.kind === "debt" && line.postable && !uncheckedDebts.has(debtKey(row.snapshot.id, line.componentIndex!)),
+    )
+}
+
 // The entries a post of the row sends.
-function entriesToSend(journal: SalarySnapshotJournal): number {
-    if (journal.status === "none") {
-        return 1 + journal.lines.filter((line) => line.kind === "debt" && line.postable).length
+function entriesToSend(row: Row, uncheckedDebts: Set<string>): number {
+    const journal = row.journal!
+    if (row.firstPost) {
+        return 1 + tickedDebts(row, uncheckedDebts).length
     }
     return journal.lines.filter((line) => line.entry && line.entry.status !== "posted").length
 }
@@ -167,6 +185,9 @@ function BulkPostJournalDialog({
 
     // Unchecked postable snapshots. Every postable snapshot starts checked.
     const [unchecked, setUnchecked] = useState<Set<number>>(new Set())
+    // Unticked utang components, by debtKey. Every postable utang starts
+    // ticked.
+    const [uncheckedDebts, setUncheckedDebts] = useState<Set<string>>(new Set())
     const [outcomes, setOutcomes] = useState<Map<number, Outcome>>(new Map())
     const [posting, setPosting] = useState(false)
     const [stopping, setStopping] = useState(false)
@@ -177,7 +198,7 @@ function BulkPostJournalDialog({
     const postable = rows.filter((row) => row.journal && !row.reason)
     const selected = postable.filter((row) => !unchecked.has(row.snapshot.id))
     const allChecked = postable.length > 0 && selected.length === postable.length
-    const entryCount = selected.reduce((sum, row) => sum + entriesToSend(row.journal!), 0)
+    const entryCount = selected.reduce((sum, row) => sum + entriesToSend(row, uncheckedDebts), 0)
     const salaryTotal = selected
         .filter((row) => row.firstPost)
         .reduce((sum, row) => sum + row.journal!.lines[0].amount, 0)
@@ -192,6 +213,14 @@ function BulkPostJournalDialog({
         if (checked) next.delete(snapshotID)
         else next.add(snapshotID)
         setUnchecked(next)
+    }
+
+    const toggleDebt = (snapshotID: number, componentIndex: number, checked: boolean) => {
+        const next = new Set(uncheckedDebts)
+        const key = debtKey(snapshotID, componentIndex)
+        if (checked) next.delete(key)
+        else next.add(key)
+        setUncheckedDebts(next)
     }
 
     const toggleAll = (checked: boolean) => {
@@ -218,10 +247,8 @@ function BulkPostJournalDialog({
 
                 setOutcome(row.snapshot.id, { state: "posting" })
                 try {
-                    const debts = row.journal!.lines
-                        .filter((line) => line.kind === "debt" && line.postable)
-                        .map((line) => line.componentIndex!)
-                    const journal = await postSalarySnapshotJournal(row.snapshot.id, row.firstPost ? debts : [])
+                    const debts = tickedDebts(row, uncheckedDebts).map((line) => line.componentIndex!)
+                    const journal = await postSalarySnapshotJournal(row.snapshot.id, debts)
                     setOutcome(row.snapshot.id, { state: "done", journal })
                     if (journal.status === "posted") ok++
                     else failed++
@@ -263,17 +290,18 @@ function BulkPostJournalDialog({
     const handleReload = async () => {
         setOutcomes(new Map())
         setUnchecked(new Set())
+        setUncheckedDebts(new Set())
         await mutate()
     }
 
     return (
         <Dialog open onOpenChange={handleOpenChange}>
-            <DialogContent className="sm:max-w-[860px] max-h-[90vh] overflow-y-auto">
+            <DialogContent className="sm:max-w-[960px] max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>Posting Massal ke Jurnal Keuangan Vmedis</DialogTitle>
                     <DialogDescription>
-                        Snapshot yang belum diposting dibuatkan jurnal gaji dan jurnal pelunasan untuk semua utang yang
-                        bisa diposting. Snapshot yang gagal sebagian hanya mengulang jurnal yang gagal.
+                        Snapshot yang belum diposting dibuatkan jurnal gaji dan jurnal pelunasan untuk utang yang
+                        dicentang. Snapshot yang gagal sebagian hanya mengulang jurnal yang gagal.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -302,7 +330,7 @@ function BulkPostJournalDialog({
                                         <TableHead>Karyawan</TableHead>
                                         <TableHead>Jurnal Vmedis</TableHead>
                                         <TableHead className="text-right whitespace-nowrap">Gaji</TableHead>
-                                        <TableHead className="text-right whitespace-nowrap">Pelunasan Utang</TableHead>
+                                        <TableHead className="whitespace-nowrap">Pelunasan Utang</TableHead>
                                         <TableHead>{posted ? "Hasil" : "Akan dikirim"}</TableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -315,6 +343,8 @@ function BulkPostJournalDialog({
                                             monthDisplay={monthName(row.snapshot)}
                                             checked={!row.reason && !!row.journal && !unchecked.has(row.snapshot.id)}
                                             onToggle={toggle}
+                                            uncheckedDebts={uncheckedDebts}
+                                            onToggleDebt={toggleDebt}
                                             disabled={posting || posted}
                                             outcome={outcomes.get(row.snapshot.id)}
                                             posted={posted}
@@ -332,10 +362,7 @@ function BulkPostJournalDialog({
                                     <strong>{entryCount}</strong> jurnal akan dibuat di Vmedis
                                     {salaryTotal > 0 && <> · total gaji {rupiah.format(salaryTotal, rupiahFormat)}</>}.
                                 </div>
-                                <div>
-                                    Untuk memilih utang mana yang diposting, posting snapshotnya satu per satu. Snapshot
-                                    yang sudah diposting tidak bisa dihapus.
-                                </div>
+                                <div>Snapshot yang sudah diposting tidak bisa dihapus.</div>
                             </div>
                         )}
                     </div>
@@ -380,6 +407,8 @@ interface SnapshotRowProps {
     monthDisplay: string
     checked: boolean
     onToggle: (snapshotID: number, checked: boolean) => void
+    uncheckedDebts: Set<string>
+    onToggleDebt: (snapshotID: number, componentIndex: number, checked: boolean) => void
     disabled: boolean
     outcome: Outcome | undefined
     posted: boolean
@@ -392,6 +421,8 @@ function SnapshotRow({
     monthDisplay,
     checked,
     onToggle,
+    uncheckedDebts,
+    onToggleDebt,
     disabled,
     outcome,
     posted,
@@ -399,8 +430,8 @@ function SnapshotRow({
 }: SnapshotRowProps): React.ReactElement {
     const { snapshot, journal, reason } = row
     const inputID = `bulk-journal-${snapshot.id}`
-    const debts = journal?.lines.filter((line) => line.kind === "debt" && line.postable) ?? []
-    const debtTotal = debts.reduce((sum, line) => sum + line.amount, 0)
+    const debts = journal?.lines.filter((line) => line.kind === "debt") ?? []
+    const ticked = tickedDebts(row, uncheckedDebts)
 
     return (
         <TableRow className={reason ? "text-muted-foreground" : undefined}>
@@ -445,19 +476,53 @@ function SnapshotRow({
             <TableCell className="align-top text-right whitespace-nowrap">
                 {journal && row.firstPost ? rupiah.format(journal.lines[0].amount, rupiahFormat) : "—"}
             </TableCell>
-            <TableCell className="align-top text-right whitespace-nowrap">
-                {journal && row.firstPost
-                    ? debts.length > 0
-                        ? `${debts.length} · ${rupiah.format(debtTotal, rupiahFormat)}`
-                        : "—"
-                    : "—"}
+            <TableCell className="align-top">
+                {journal && row.firstPost && debts.length > 0 ? (
+                    <ul className="flex flex-col gap-1.5 min-w-[220px]">
+                        {debts.map((line) => {
+                            const debtID = `${inputID}-debt-${line.componentIndex}`
+                            const debtTicked = !reason && checked && ticked.includes(line)
+                            return (
+                                <li key={line.componentIndex} className="flex flex-col gap-0.5">
+                                    <div className="flex items-center gap-2">
+                                        <Checkbox
+                                            id={debtID}
+                                            checked={debtTicked}
+                                            onCheckedChange={(next) =>
+                                                onToggleDebt(snapshot.id, line.componentIndex!, next === true)
+                                            }
+                                            disabled={disabled || !!reason || !checked || !line.postable}
+                                            aria-label={`Posting pelunasan ${line.componentDescription} ${employeeName}`}
+                                        />
+                                        <label
+                                            htmlFor={debtID}
+                                            className="flex-1 peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                                        >
+                                            {line.componentDescription}
+                                        </label>
+                                        <span className="whitespace-nowrap text-muted-foreground">
+                                            {rupiah.format(line.amount, rupiahFormat)}
+                                        </span>
+                                    </div>
+                                    {line.warning && (
+                                        <p className="pl-6 text-xs text-orange-800 dark:text-orange-200">{line.warning}</p>
+                                    )}
+                                </li>
+                            )
+                        })}
+                    </ul>
+                ) : (
+                    "—"
+                )}
             </TableCell>
             <TableCell className="align-top">
                 {posted ? (
                     <OutcomeCell outcome={outcome} />
                 ) : journal && !reason ? (
                     <span className="whitespace-nowrap">
-                        {row.firstPost ? `${entriesToSend(journal)} jurnal` : `Ulangi ${entriesToSend(journal)} jurnal gagal`}
+                        {row.firstPost
+                            ? `${entriesToSend(row, uncheckedDebts)} jurnal`
+                            : `Ulangi ${entriesToSend(row, uncheckedDebts)} jurnal gagal`}
                     </span>
                 ) : (
                     "—"
