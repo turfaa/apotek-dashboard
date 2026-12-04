@@ -219,7 +219,9 @@ runtime only, and only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set):
   client spans to server-side `fetch` and sends `traceparent` to the backends.
 - `proxy.ts` injects the trace context into `/api/*` rewrites, which Next.js
   proxies without `fetch`.
-- `onRequestError` logs uncaught server errors as one JSON line with `trace_id`.
+- In production, server-side `console.*` writes one JSON line per call with
+  the active span's `trace_id`/`span_id` (`lib/json-console.ts`); pass one plain
+  object to log fields. `onRequestError` logs uncaught errors through it.
 - Request rate/error/latency metrics are derived from the spans by the
   collector. Cluster side: `docs/observability.md` in turfaa/deployments.
 

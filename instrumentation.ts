@@ -7,33 +7,27 @@ export async function register() {
     }
 }
 
-// Logs every uncaught server error as one JSON line with the trace it
-// belongs to, so it can be found in Grafana from either side.
+// Logs every uncaught server error with the trace it belongs to, so it can
+// be found in Grafana from either side.
 export const onRequestError: Instrumentation.onRequestError = async (
     error,
     request,
     context,
 ) => {
-    const { trace } = await import("@opentelemetry/api")
-    const spanContext = trace.getActiveSpan()?.spanContext()
     const err = error as Error & { digest?: string }
 
-    console.error(
-        JSON.stringify({
-            time: new Date().toISOString(),
-            level: "ERROR",
-            msg: "Request error",
-            "http.method": request.method,
-            "url.path": request.path.split("?")[0],
-            "http.route": context.routePath,
-            "next.router_kind": context.routerKind,
-            "next.route_type": context.routeType,
-            "next.render_source": context.renderSource,
-            digest: err.digest,
-            error: err.message,
-            stack: err.stack,
-            trace_id: spanContext?.traceId,
-            span_id: spanContext?.spanId,
-        }),
-    )
+    // One object: logged as JSON fields, with the trace ID, by the console
+    // installJSONConsole sets up in production.
+    console.error({
+        msg: "Request error",
+        "http.method": request.method,
+        "url.path": request.path.split("?")[0],
+        "http.route": context.routePath,
+        "next.router_kind": context.routerKind,
+        "next.route_type": context.routeType,
+        "next.render_source": context.renderSource,
+        digest: err.digest,
+        error: err.message,
+        stack: err.stack,
+    })
 }
