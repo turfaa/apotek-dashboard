@@ -22,6 +22,7 @@ import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions"
 
 import { installJSONConsole } from "./lib/json-console"
 import { requestTracesSampler } from "./lib/otel-sampler"
+import { RequestSpanNameProcessor } from "./lib/otel-span-names"
 
 // Traces and metrics go to the OpenTelemetry Collector over OTLP/HTTP,
 // configured by the standard OTEL_* variables (OTEL_EXPORTER_OTLP_ENDPOINT,
@@ -59,7 +60,12 @@ if (exportEnabled()) {
     const tracerProvider = new TracerProvider({
         resource,
         sampler: requestTracesSampler(),
-        spanProcessors: [new BatchSpanProcessor({ exporter: new OTLPTraceExporter() })],
+        spanProcessors: [
+            // Names request spans Next.js leaves as just "GET"; before the
+            // exporter, which gets the span once it has ended.
+            new RequestSpanNameProcessor(),
+            new BatchSpanProcessor({ exporter: new OTLPTraceExporter() }),
+        ],
     })
     const meterProvider = new MeterProvider({
         resource,

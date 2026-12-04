@@ -219,6 +219,11 @@ runtime only, and only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set):
   which loads exporters the app doesn't use; keep it that way, it's lighter.
 - Traces start only with requests (`lib/otel-sampler.ts`): Next.js' spans
   outside any request, such as loading route modules, are not recorded.
+- Request spans Next.js leaves named just `GET` (every request's first pass,
+  which runs the proxy, and `/api/*` rewrites) are named by
+  `lib/otel-span-names.ts` after the app route, API rule or page rule their
+  path matches: a bounded set, since the collector makes span metrics per
+  span name.
 
 - Next.js traces requests and rendering itself; the undici instrumentation adds
   client spans to server-side `fetch` and sends `traceparent` to the backends.
