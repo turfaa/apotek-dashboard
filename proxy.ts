@@ -7,6 +7,7 @@ import {
 } from "@/lib/access"
 import { Role } from "@/lib/api/auth"
 import { auth } from "@/lib/auth"
+import { context, propagation } from "@opentelemetry/api"
 import { NextAuthRequest } from "next-auth"
 import { NextResponse } from "next/server"
 
@@ -57,6 +58,12 @@ export default auth(async function middleware(
         // The user's name, e.g. for the keterangan of Vmedis journal entries
         // HRIS posts. Percent-encoded: header values can't hold every name.
         requestHeaders.set("x-name", encodeURIComponent(request.auth?.user?.name ?? ""))
+
+        // The rewrite is proxied by Next.js, not by an instrumented fetch:
+        // pass the trace context on so the backend's spans join this trace.
+        propagation.inject(context.active(), requestHeaders, {
+            set: (headers, key, value) => headers.set(key, value),
+        })
 
         const url = `${backendUrls[rule.backend]}${apiTargetPath(rule, pathname)}${search}`
         // `request.headers` replaces the headers sent upstream, so a client

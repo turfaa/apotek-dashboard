@@ -210,6 +210,19 @@ Four roles, and access is **deny-by-default**. One access table in `lib/access.t
 5. **Server components** that fetch sensitive data (`app/salary/**`, `app/employees/**`)
    also call `requireRole()` from `lib/require-role.ts` before fetching.
 
+## Observability
+
+OpenTelemetry, set up in `instrumentation.ts` / `instrumentation.node.ts` (Node.js
+runtime only, and only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set):
+
+- Next.js traces requests and rendering itself; the undici instrumentation adds
+  client spans to server-side `fetch` and sends `traceparent` to the backends.
+- `proxy.ts` injects the trace context into `/api/*` rewrites, which Next.js
+  proxies without `fetch`.
+- `onRequestError` logs uncaught server errors as one JSON line with `trace_id`.
+- Request rate/error/latency metrics are derived from the spans by the
+  collector. Cluster side: `docs/observability.md` in turfaa/deployments.
+
 ## Directory Structure
 
 ```
