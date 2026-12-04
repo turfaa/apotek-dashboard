@@ -1,10 +1,23 @@
+import { context, metrics, propagation, trace } from "@opentelemetry/api"
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks"
+import {
+    CompositePropagator,
+    W3CBaggagePropagator,
+    W3CTraceContextPropagator,
+} from "@opentelemetry/core"
 import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-http"
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http"
+import { registerInstrumentations } from "@opentelemetry/instrumentation"
 import { RuntimeNodeInstrumentation } from "@opentelemetry/instrumentation-runtime-node"
 import { UndiciInstrumentation } from "@opentelemetry/instrumentation-undici"
-import { resourceFromAttributes } from "@opentelemetry/resources"
-import { PeriodicExportingMetricReader } from "@opentelemetry/sdk-metrics"
-import { NodeSDK } from "@opentelemetry/sdk-node"
+import {
+    defaultResource,
+    detectResources,
+    resourceAttributesEnvDetector,
+    resourceFromAttributes,
+} from "@opentelemetry/resources"
+import { MeterProvider, PeriodicExportingMetricReader } from "@opentelemetry/sdk-metrics"
+import { BatchSpanProcessor, TracerProvider } from "@opentelemetry/sdk-trace"
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions"
 
 import { installJSONConsole } from "./lib/json-console"
@@ -33,35 +46,55 @@ if (process.env.NODE_ENV === "production" && process.env.LOG_FORMAT !== "text") 
     installJSONConsole()
 }
 
+// Set up from the SDK's parts rather than with NodeSDK, which loads every
+// exporter it supports (gRPC, Zipkin, Prometheus, logs): about 10 MB more
+// memory for nothing this app uses.
 if (exportEnabled()) {
-    const sdk = new NodeSDK({
-        // OTEL_SERVICE_NAME and OTEL_RESOURCE_ATTRIBUTES are merged over it.
-        resource: resourceFromAttributes({
-            [ATTR_SERVICE_NAME]: "apotek-dashboard",
-        }),
-        traceExporter: new OTLPTraceExporter(),
-        metricReaders: [
+    // OTEL_SERVICE_NAME and OTEL_RESOURCE_ATTRIBUTES win over the default name.
+    const resource = defaultResource()
+        .merge(resourceFromAttributes({ [ATTR_SERVICE_NAME]: "apotek-dashboard" }))
+        .merge(detectResources({ detectors: [resourceAttributesEnvDetector] }))
+
+    const tracerProvider = new TracerProvider({
+        resource,
+        spanProcessors: [new BatchSpanProcessor({ exporter: new OTLPTraceExporter() })],
+    })
+    const meterProvider = new MeterProvider({
+        resource,
+        readers: [
             new PeriodicExportingMetricReader({
                 exporter: new OTLPMetricExporter(),
                 exportIntervalMillis:
                     Number(process.env.OTEL_METRIC_EXPORT_INTERVAL) || 60_000,
             }),
         ],
+    })
+
+    context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable())
+    propagation.setGlobalPropagator(
+        new CompositePropagator({
+            propagators: [new W3CTraceContextPropagator(), new W3CBaggagePropagator()],
+        }),
+    )
+    trace.setGlobalTracerProvider(tracerProvider)
+    metrics.setGlobalMeterProvider(meterProvider)
+
+    registerInstrumentations({
         instrumentations: [
             new UndiciInstrumentation({
                 // Only fetches made while serving a request: skips background
                 // noise such as Next.js' own update checks.
                 requireParentforSpans: true,
             }),
-            new RuntimeNodeInstrumentation(),
+            // Event loop delay is sampled every 100ms, not the default 10ms,
+            // whose timer alone costs ~0.4% of a CPU core while idle.
+            new RuntimeNodeInstrumentation({ monitoringPrecision: 100 }),
         ],
     })
 
-    sdk.start()
-
     process.once("SIGTERM", () => {
-        sdk.shutdown().catch((err) =>
-            console.error("Flushing OpenTelemetry:", err),
+        Promise.all([tracerProvider.shutdown(), meterProvider.shutdown()]).catch(
+            (err) => console.error("Flushing OpenTelemetry:", err),
         )
     })
 }

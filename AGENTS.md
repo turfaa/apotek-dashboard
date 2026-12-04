@@ -215,6 +215,9 @@ Four roles, and access is **deny-by-default**. One access table in `lib/access.t
 OpenTelemetry, set up in `instrumentation.ts` / `instrumentation.node.ts` (Node.js
 runtime only, and only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set):
 
+- Set up from the SDK's parts (tracer and meter providers), not `NodeSDK`,
+  which loads exporters the app doesn't use; keep it that way, it's lighter.
+
 - Next.js traces requests and rendering itself; the undici instrumentation adds
   client spans to server-side `fetch` and sends `traceparent` to the backends.
 - `proxy.ts` injects the trace context into `/api/*` rewrites, which Next.js
