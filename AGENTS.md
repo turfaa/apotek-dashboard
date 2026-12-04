@@ -217,6 +217,8 @@ runtime only, and only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set):
 
 - Set up from the SDK's parts (tracer and meter providers), not `NodeSDK`,
   which loads exporters the app doesn't use; keep it that way, it's lighter.
+- Traces start only with requests (`lib/otel-sampler.ts`): Next.js' spans
+  outside any request, such as loading route modules, are not recorded.
 
 - Next.js traces requests and rendering itself; the undici instrumentation adds
   client spans to server-side `fetch` and sends `traceparent` to the backends.
