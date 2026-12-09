@@ -21,8 +21,12 @@ const backendUrls: Record<Backend, string | undefined> = {
 // segment (checked by `npm run check:access`), so these can't be pages.
 const ROOT_FILE = /^\/[^/]+\.[A-Za-z0-9]+$/
 
+// The readiness probe (app/health/route.ts) is public: probes don't sign in.
+const HEALTH_PATH = "/health"
+
 function isFrameworkPath(pathname: string): boolean {
     return (
+        pathname === HEALTH_PATH ||
         pathname.startsWith("/_next/") ||
         pathname === "/api/auth" ||
         pathname.startsWith("/api/auth/") ||
