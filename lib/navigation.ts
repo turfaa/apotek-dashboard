@@ -28,6 +28,10 @@ const availableNavigations: NavigationItem[] = [
         name: "Penjualan",
         target: [
             {
+                name: "Daftar Penjualan",
+                href: "/sales/invoices",
+            },
+            {
                 name: "Daftar Harga",
                 href: "/price-list",
             },
@@ -44,6 +48,10 @@ const availableNavigations: NavigationItem[] = [
     {
         name: "Pembelian",
         target: [
+            {
+                name: "Daftar Faktur Pembelian",
+                href: "/procurements/invoices",
+            },
             {
                 name: "Buat Pesanan",
                 href: "/procurements/purchase-order",

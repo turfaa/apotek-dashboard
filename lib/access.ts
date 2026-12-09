@@ -27,8 +27,12 @@ export const pageRules: PageRule[] = [
 
     { pattern: "/sold-drugs", roles: ADMIN_STAFF },
     { pattern: "/sales/**", roles: ADMIN_STAFF },
+    // Invoice lists show patient names and every purchase: ADMIN only, more
+    // specific than the ADMIN_STAFF trees they sit in.
+    { pattern: "/sales/invoices/**", roles: ADMIN },
 
     { pattern: "/procurements/**", roles: ADMIN_STAFF },
+    { pattern: "/procurements/invoices/**", roles: ADMIN },
     { pattern: "/stock-opnames/**", roles: ADMIN_STAFF },
     { pattern: "/shifts", roles: ADMIN_STAFF },
     { pattern: "/vmedis/tokens", roles: ADMIN_STAFF },
@@ -113,6 +117,22 @@ export const apiRules: ApiRule[] = [
         target: "/v2/sales/drugs",
         read: ADMIN_STAFF,
         write: ADMIN_STAFF,
+    },
+    {
+        // Daftar Penjualan: list and detail (/api/sales/invoices/{number}).
+        source: "/api/sales/invoices",
+        backend: "vmedis",
+        target: "/v2/sales/invoices",
+        read: ADMIN,
+        write: ADMIN,
+    },
+    {
+        // Daftar Faktur Pembelian: list and detail.
+        source: "/api/procurements/invoices",
+        backend: "vmedis",
+        target: "/v2/procurements/invoices",
+        read: ADMIN,
+        write: ADMIN,
     },
     {
         source: "/api/procurements/suppliers",

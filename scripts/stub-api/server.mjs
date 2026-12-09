@@ -720,6 +720,198 @@ function tinyPdf(text) {
     return pdf
 }
 
+// Invoice lists (Daftar Penjualan, Daftar Faktur Pembelian): a few dozen
+// invoices filtered, searched and paginated like the real v2 endpoints.
+const rupiah = (n) => (n < 0 ? "-" : "") + "Rp " + Math.abs(Math.round(n)).toLocaleString("id-ID")
+const shortDate = (d) => d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })
+const shortDateTime = (d) => `${shortDate(d)} ${d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false })}`
+const compactYmd = (d) => ymd(d).replaceAll("-", "")
+
+const saleInvoices = Array.from({ length: 60 }, (_, i) => {
+    const soldAt = new Date(now.getTime() - i * 37 * 60 * 1000)
+    const shiftName = soldAt.getHours() < 14 ? "PAGI" : "SIANG"
+    const cashier = shiftName === "PAGI" ? "andi" : "citra"
+    const lines = drugsV1.slice(0, 1 + (i % drugsV1.length)).map((d, j) => {
+        const amount = 1 + ((i + j) % 3)
+        const price = d.units.at(-1).priceOne
+        return { drug: d, amount, unit: d.units.at(-1).unit, price, discount: j === 1 ? 500 : 0, tuslah: 0, total: amount * price - (j === 1 ? 500 : 0) }
+    })
+    return {
+        number: `PJ${compactYmd(soldAt).slice(2)}${String(1000 + i)}`,
+        soldAt,
+        shift: `${compactYmd(soldAt)}-${shiftName}-${cashier}`,
+        shiftName,
+        cashier,
+        salesman: i % 4 === 0 ? "Yola" : "",
+        patient: i % 3 === 0 ? `Pasien ${i}` : "",
+        doctor: i % 7 === 0 ? "dr. Contoh" : "",
+        payment: ["TUNAI", "TUNAI", "QRIS", "DEBIT"][i % 4],
+        lines,
+        total: lines.reduce((sum, l) => sum + l.total, 0),
+    }
+})
+
+const procurementInvoices = Array.from({ length: 14 }, (_, i) => {
+    const date = daysAgo(i * 2)
+    const lines = drugsV1.slice(0, 1 + (i % drugsV1.length)).map((d, j) => ({
+        drug: d, amount: 2 + j, unit: d.units[0].unit, price: d.units[0].priceOne, discounts: [j, 0, 0], total: (2 + j) * d.units[0].priceOne,
+    }))
+    const subtotal = lines.reduce((sum, l) => sum + l.total, 0)
+    const tax = Math.round(subtotal * 0.11)
+    return {
+        number: i % 3 === 0 ? `INV/${ymd(date).slice(0, 7)}/${100 + i}` : `F-${2000 + i}`,
+        date,
+        inputAt: new Date(date.getTime() + 3 * 60 * 60 * 1000),
+        supplier: suppliers[i % suppliers.length]?.name ?? "PT Sumber Sehat",
+        paymentType: ["HUTANG", "TUNAI", "KONSINYASI"][i % 3],
+        account: i % 3 === 1 ? "Kas" : "",
+        operator: i % 2 ? "adi" : "budi",
+        lines,
+        tax,
+        total: subtotal + tax,
+    }
+})
+
+function inRange(date, q) {
+    const from = q.get("from") ?? ymd(now)
+    const until = q.get("until") ?? q.get("to") ?? from
+    return ymd(date) >= from && ymd(date) <= until
+}
+
+function filteredList(all, q, { dateOf, search, filters, summary, header, columns }) {
+    const inDates = all.filter((x) => inRange(dateOf(x), q))
+    const text = (q.get("q") ?? "").toLowerCase()
+    const matching = inDates.filter((x) =>
+        (!text || search(x).some((s) => s.toLowerCase().includes(text))) &&
+        filters.every(([id, , value]) => q.getAll(id).length === 0 || q.getAll(id).includes(value(x))))
+    const page = Number(q.get("page") ?? 1)
+    const pageSize = Number(q.get("pageSize") ?? 50)
+    const total = matching.reduce((sum, x) => sum + x.total, 0)
+    const distinct = (value) => [...new Set(inDates.map(value).filter(Boolean))].sort()
+    return {
+        summary: summary(matching),
+        table: {
+            header,
+            rows: matching.slice((page - 1) * pageSize, page * pageSize).map((x) => ({ id: x.number, columns: columns(x) })),
+            footer: ["Total", `${matching.length} faktur`, ...Array(header.length - 3).fill(""), rupiah(total)],
+            align: header.map((_, i) => (i >= header.length - 2 ? "right" : "left")),
+        },
+        filters: filters.map(([id, label, value, optionLabel]) => ({
+            id, label, options: distinct(value).map((v) => ({ value: v, label: optionLabel?.(v) ?? v })),
+        })),
+        pagination: { page, pageSize, total: matching.length },
+        lastUpdatedAt: iso(new Date(now.getTime() - 10 * 60 * 1000)),
+        stale: false,
+    }
+}
+
+const countAndTotal = (xs, label) => ({ label, value: rupiah(xs.reduce((s, x) => s + x.total, 0)), sub: `${xs.length} faktur` })
+const dash = (s) => s || "—"
+
+function listSaleInvoices(_m, _b, q) {
+    return filteredList(saleInvoices, q, {
+        dateOf: (s) => s.soldAt,
+        search: (s) => [s.number, s.patient, s.doctor, ...s.lines.flatMap((l) => [l.drug.name, l.drug.vmedisCode])],
+        filters: [
+            ["payment", "Jenis Pembayaran", (s) => s.payment],
+            ["shift", "Shift", (s) => s.shift, (code) => code.split("-").slice(1).join(" · ")],
+            ["cashier", "Kasir", (s) => s.cashier],
+            ["salesman", "Sales", (s) => s.salesman],
+        ],
+        summary: (xs) => {
+            const cash = xs.filter((s) => s.payment === "TUNAI")
+            const total = xs.reduce((sum, s) => sum + s.total, 0)
+            return [
+                countAndTotal(xs, "Total Penjualan"),
+                { label: "Banyak Faktur", value: String(xs.length), sub: `rata-rata ${rupiah(xs.length ? total / xs.length : 0)} / faktur` },
+                countAndTotal(cash, "Tunai"),
+                countAndTotal(xs.filter((s) => s.payment !== "TUNAI"), "Non-tunai (QRIS, Debit, dll.)"),
+            ]
+        },
+        header: ["Waktu", "No. Faktur", "Shift", "Kasir", "Sales", "Pasien", "Dokter", "Jenis", "Item", "Total"],
+        columns: (s) => [shortDateTime(s.soldAt), s.number, s.shiftName, s.cashier, dash(s.salesman), dash(s.patient), dash(s.doctor), s.payment, String(s.lines.length), rupiah(s.total)],
+    })
+}
+
+function getSaleInvoice(m) {
+    const s = saleInvoices.find((x) => x.number === decodeURIComponent(m[1]))
+    if (!s) return raw(404, {}, { error: "invoice not found" })
+    const sum = (f) => s.lines.reduce((acc, l) => acc + f(l), 0)
+    return {
+        id: s.number,
+        title: `Faktur Penjualan ${s.number}`,
+        date: ymd(s.soldAt),
+        meta: [
+            ["Waktu", shortDateTime(s.soldAt)], ["Shift", s.shiftName], ["Kasir", s.cashier], ["Sales", dash(s.salesman)],
+            ["Pasien", dash(s.patient)], ["Dokter", dash(s.doctor)], ["Jenis Pembayaran", s.payment],
+        ].map(([label, value]) => ({ label, value })),
+        items: {
+            header: ["Obat", "Batch", "Kategori Harga", "Jumlah", "Harga Satuan", "Diskon", "Tuslah + Embalase", "Total"],
+            rows: s.lines.map((l, i) => ({
+                id: String(i + 1),
+                columns: [`${l.drug.name} (${l.drug.vmedisCode})`, "B001 (ED : 2028-06-01)", "Harga Jual 1", `${l.amount} ${l.unit}`, rupiah(l.price), rupiah(l.discount), rupiah(l.tuslah), rupiah(l.total)],
+            })),
+            align: ["left", "left", "left", "right", "right", "right", "right", "right"],
+        },
+        totals: [
+            { label: "Subtotal obat", value: rupiah(sum((l) => l.amount * l.price)) },
+            { label: "Tuslah + Embalase", value: rupiah(0) },
+            { label: "Diskon", value: rupiah(-sum((l) => l.discount)) },
+            { label: "Total Faktur", value: rupiah(s.total), emphasis: true },
+        ],
+    }
+}
+
+function listProcurementInvoices(_m, _b, q) {
+    return filteredList(procurementInvoices, q, {
+        dateOf: (p) => p.date,
+        search: (p) => [p.number, p.supplier, ...p.lines.flatMap((l) => [l.drug.name, l.drug.vmedisCode])],
+        filters: [
+            ["supplier", "Supplier", (p) => p.supplier],
+            ["paymentType", "Jenis", (p) => p.paymentType],
+            ["account", "Akun", (p) => p.account],
+            ["operator", "Petugas", (p) => p.operator],
+        ],
+        summary: (xs) => [
+            countAndTotal(xs, "Total Pembelian"),
+            countAndTotal(xs.filter((p) => p.paymentType === "TUNAI"), "Tunai"),
+            countAndTotal(xs.filter((p) => p.paymentType === "HUTANG"), "Hutang"),
+            countAndTotal(xs.filter((p) => p.paymentType === "KONSINYASI"), "Konsinyasi"),
+        ],
+        header: ["Tgl. Faktur", "No. Faktur", "Supplier", "Jenis", "Akun", "Petugas", "Diinput", "Item", "Total"],
+        columns: (p) => [shortDate(p.date), p.number, p.supplier, p.paymentType, dash(p.account), p.operator, shortDateTime(p.inputAt), String(p.lines.length), rupiah(p.total)],
+    })
+}
+
+function getProcurementInvoice(m) {
+    const p = procurementInvoices.find((x) => x.number === decodeURIComponent(m[1]))
+    if (!p) return raw(404, {}, { error: "invoice not found" })
+    return {
+        id: p.number,
+        title: `Faktur Pembelian ${p.number}`,
+        date: ymd(p.date),
+        meta: [
+            ["Supplier", p.supplier], ["Tgl. Faktur", shortDate(p.date)], ["Diinput", shortDateTime(p.inputAt)], ["Jenis", p.paymentType],
+            ["Akun", dash(p.account)], ["Gudang", "GUDANG UTAMA"], ["Petugas", p.operator], ["Diskon tunai", "0%"],
+        ].map(([label, value]) => ({ label, value })),
+        items: {
+            header: ["Obat", "Batch / ED", "Jumlah", "Harga Dasar", "Diskon 1/2/3", "Total"],
+            rows: p.lines.map((l, i) => ({
+                id: String(i + 1),
+                columns: [`${l.drug.name} (${l.drug.vmedisCode})`, "B001 · ED 01 Jun 2028", `${l.amount} ${l.unit}`, rupiah(l.price), l.discounts.map((d) => `${d}%`).join(" / "), rupiah(l.total)],
+            })),
+            align: ["left", "left", "right", "right", "right", "right"],
+        },
+        totals: [
+            { label: "Subtotal obat", value: rupiah(p.total - p.tax) },
+            { label: "Diskon faktur (0%)", value: rupiah(0) },
+            { label: "Pajak (11%)", value: rupiah(p.tax) },
+            { label: "Biaya lain-lain", value: rupiah(0) },
+            { label: "Total Faktur", value: rupiah(p.total), emphasis: true },
+        ],
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Routes: [method, path regex (after /vmedis/api or /hris/api), handler]
 // ---------------------------------------------------------------------------
@@ -733,6 +925,10 @@ const vmedis = [
     ["GET", /^\/v1\/sales\/drugs$/, () => ({ drugs: drugsV1.map((drug, i) => ({ drug, occurrences: 3 + i, totalAmount: 50000 * (i + 1) })) })],
     ["GET", /^\/v2\/sales\/drugs\/[^/]+\/last$/, () => table(["Tanggal", "Jumlah", "Harga"], [[ymd(daysAgo(1)), "2 Strip", "Rp 11.000"]])],
     ["GET", /^\/v2\/procurements\/drugs\/[^/]+\/last$/, () => table(["Tanggal", "Supplier", "Jumlah"], [[ymd(daysAgo(7)), "PT Sumber Sehat", "5 Box"]])],
+    ["GET", /^\/v2\/sales\/invoices$/, listSaleInvoices],
+    ["GET", /^\/v2\/sales\/invoices\/(.+)$/, getSaleInvoice],
+    ["GET", /^\/v2\/procurements\/invoices$/, listProcurementInvoices],
+    ["GET", /^\/v2\/procurements\/invoices\/(.+)$/, getProcurementInvoice],
     ["GET", /^\/v2\/procurements\/suppliers\/recap$/, () => table(["Supplier", "Jumlah faktur", "Total"], [["PT Sumber Sehat", "3", "Rp 1.500.000"]])],
     ["GET", /^\/v1\/procurements\/recommendations$/, () => ({
         // Like the real API, fromSupplier is omitted when it is empty.

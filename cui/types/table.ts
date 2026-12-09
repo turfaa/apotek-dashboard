@@ -1,3 +1,5 @@
+export type Alignment = "left" | "right"
+
 export interface Table {
     header?: string[]
     rows: Row[]
@@ -6,6 +8,11 @@ export interface Table {
      * columns. Absent when the table has no summary.
      */
     footer?: React.ReactNode[]
+    /**
+     * Alignment of each column, by index, e.g. "right" for money. Absent
+     * when every column is left-aligned.
+     */
+    align?: Alignment[]
 }
 
 export interface Row {

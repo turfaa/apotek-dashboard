@@ -91,11 +91,17 @@ const options: DateRangePickerOption[] = [
 
 export type DateRangePickerProps = CalendarProps & {
     defaultDateRangeType?: string
+    /**
+     * Query parameters to remove when the range changes, e.g. a page number
+     * that only makes sense for the previous range.
+     */
+    resetParamsOnChange?: string[]
 }
 
-export function DateRangePicker(
-    props: DateRangePickerProps,
-): React.ReactElement {
+export function DateRangePicker({
+    resetParamsOnChange,
+    ...props
+}: DateRangePickerProps): React.ReactElement {
     const [isPending, startTransition] = useTransition()
     const { push } = useRouter()
     const pathname: string = usePathname()
@@ -180,6 +186,9 @@ export function DateRangePicker(
                                 const params = new URLSearchParams(
                                     window.location.search,
                                 )
+                                resetParamsOnChange?.forEach((param) =>
+                                    params.delete(param),
+                                )
                                 params.set(
                                     "from",
                                     format(newDate.from, "yyyy-MM-dd"),
@@ -222,6 +231,9 @@ export function DateRangePicker(
 
                             const params = new URLSearchParams(
                                 window.location.search,
+                            )
+                            resetParamsOnChange?.forEach((param) =>
+                                params.delete(param),
                             )
                             params.set(
                                 "from",
