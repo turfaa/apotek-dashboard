@@ -1,4 +1,13 @@
 import { buildDateRangeQueryParams } from "@/lib/api/common"
+import {
+    FileFilters,
+    getBankParticipants as getDebtPaymentBankParticipants,
+    getDebts,
+    getFile as getDebtPaymentFile,
+    getSupplierBankAccount,
+    listFileCreators as listDebtPaymentFileCreators,
+    listFiles as listDebtPaymentFiles,
+} from "@/lib/api/debt-payment"
 import { DrugsResponse, getDrugs } from "@/lib/api/drug"
 import {
     DrugsResponse as DrugsResponseV2,
@@ -652,5 +661,52 @@ export function useBankAccount(employeeID: number | undefined) {
             ...salarySWRConfig,
             onError: (error) => console.error("Failed to load bank account:", error),
         },
+    )
+}
+
+// Pembayaran Hutang. The debts come from Vmedis on every load and are never
+// reused across visits: what is owed changes whenever a payment is recorded.
+export function useDebts() {
+    return useSWR("debt-payments-debts", () => getDebts(), {
+        revalidateOnFocus: false,
+        revalidateIfStale: true,
+        onError: (error) => console.error("Failed to load debts:", error),
+    })
+}
+
+// OCBC's BI-FAST participant banks, from the proxy (STAFF can read it). They
+// change rarely.
+export function useDebtPaymentBankParticipants() {
+    return useSWR("debt-payments-bank-participants", () => getDebtPaymentBankParticipants(), {
+        revalidateOnFocus: false,
+        revalidateIfStale: false,
+        onError: (error) => console.error("Failed to load BI-FAST participants:", error),
+    })
+}
+
+export function useDebtPaymentFiles(filters: FileFilters) {
+    return useSWR(["debt-payments-files", filters], ([, filters]) => listDebtPaymentFiles(filters), {
+        revalidateOnFocus: false,
+        keepPreviousData: true,
+    })
+}
+
+export function useDebtPaymentFileCreators() {
+    return useSWR("debt-payments-file-creators", () => listDebtPaymentFileCreators(), {
+        revalidateOnFocus: false,
+    })
+}
+
+export function useDebtPaymentFile(id: number | undefined) {
+    return useSWR(id !== undefined ? ["debt-payments-file", id] : null, ([, id]) => getDebtPaymentFile(id), {
+        revalidateOnFocus: false,
+    })
+}
+
+export function useSupplierBankAccount(vmedisId: number | undefined) {
+    return useSWR(
+        vmedisId !== undefined ? ["debt-payments-supplier-bank-account", vmedisId] : null,
+        ([, vmedisId]) => getSupplierBankAccount(vmedisId),
+        { revalidateOnFocus: false },
     )
 }

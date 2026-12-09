@@ -61,6 +61,10 @@ const availableNavigations: NavigationItem[] = [
                 href: "/procurements/purchase-orders",
             },
             {
+                name: "Pembayaran Hutang",
+                href: "/procurements/debt-payments",
+            },
+            {
                 name: "Harga Obat Terakhir",
                 href: "/procurements/by-drug",
             },

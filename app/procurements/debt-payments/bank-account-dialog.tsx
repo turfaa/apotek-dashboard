@@ -1,0 +1,298 @@
+"use client"
+
+import { useId, useState } from "react"
+import { Copy, Loader2 } from "lucide-react"
+import { toast } from "sonner"
+import { BankCombobox } from "@/components/bank-combobox"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { useDebtPaymentBankParticipants } from "@/lib/api/hooks"
+import {
+    BankAccount,
+    BankAccountInput,
+    DebtPaymentApiError,
+    SupplierRef,
+    ocbcBIC,
+    putSupplierBankAccount,
+} from "@/lib/api/debt-payment"
+import { cn } from "@/lib/utils"
+
+// The account dialogs of the review step:
+// - "first": a supplier with no saved account. Saving stores it for next time.
+// - "change": a supplier's account, for this transfer only or permanently.
+// - "payee": a manual transfer's payee who is not a supplier; never saved.
+export type BankAccountDialogMode = "first" | "change" | "payee"
+
+export interface BankAccountDialogResult {
+    account: BankAccount
+    // Saved as the supplier's account (it was PUT before this returns).
+    saved: boolean
+}
+
+export interface BankAccountDialogProps {
+    open: boolean
+    onOpenChange: (open: boolean) => void
+    mode: BankAccountDialogMode
+    supplier: SupplierRef | null
+    // The account to start from: the transfer's current one.
+    current: BankAccount | null
+    // The saved one, shown when changing.
+    saved: BankAccount | null
+    vmedisAccountHint: string
+    onDone: (result: BankAccountDialogResult) => void
+}
+
+interface FieldErrors {
+    bankBIC?: string
+    accountNumber?: string
+    accountName?: string
+}
+
+function validate(input: BankAccountInput): FieldErrors {
+    const errors: FieldErrors = {}
+    if (!input.bankBIC) errors.bankBIC = "Pilih bank."
+    else if (input.bankBIC === ocbcBIC) errors.bankBIC = "Rekening OCBC bukan BI-FAST; bayar manual di OCBC."
+    if (!/^[0-9]{1,19}$/.test(input.accountNumber)) errors.accountNumber = "Hanya angka, 1 sampai 19 digit."
+    if (!input.accountName.trim()) errors.accountName = "Isi nama pemilik rekening."
+    else if (input.accountName.trim().length > 100 || !/^[A-Za-z0-9 .,/'-]+$/.test(input.accountName.trim())) {
+        errors.accountName = "Maksimal 100 karakter: huruf, angka, spasi dan . , / - '"
+    }
+    return errors
+}
+
+export function BankAccountDialog(props: BankAccountDialogProps): React.ReactElement {
+    // Remount the form each time it opens, so it starts from the current account.
+    return (
+        <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+            {props.open && <BankAccountDialogContent {...props} />}
+        </Dialog>
+    )
+}
+
+function BankAccountDialogContent({
+    onOpenChange,
+    mode,
+    supplier,
+    current,
+    saved,
+    vmedisAccountHint,
+    onDone,
+}: BankAccountDialogProps): React.ReactElement {
+    const formId = useId()
+    const { data: participants, error: participantsError, isLoading } = useDebtPaymentBankParticipants()
+
+    const [bankBIC, setBankBIC] = useState(current?.bankBIC ?? "")
+    // Account numbers are often written with spaces, dots or dashes.
+    const [accountNumber, setAccountNumber] = useState(current?.accountNumber ?? "")
+    const [accountName, setAccountName] = useState(current?.accountName ?? "")
+    const [scope, setScope] = useState<"one_time" | "permanent">("one_time")
+    const [errors, setErrors] = useState<FieldErrors>({})
+    const [saving, setSaving] = useState(false)
+    const [serverError, setServerError] = useState<string>()
+
+    const name = supplier?.name ?? "penerima"
+    const title = mode === "first" ? `Isi rekening ${name}` : mode === "change" ? `Ubah rekening ${name}` : "Rekening penerima"
+    const description =
+        mode === "first"
+            ? "Pertama kali membayar supplier ini. Rekening akan disimpan dan dipakai lagi berikutnya."
+            : mode === "change"
+                ? saved
+                    ? `Tersimpan: ${saved.bankName} · ${saved.accountNumber} · a.n. ${saved.accountName}`
+                    : "Belum ada rekening tersimpan."
+                : "Untuk transfer manual ini saja; tidak disimpan."
+
+    const willSave = mode === "first" || (mode === "change" && scope === "permanent")
+
+    const submit = async (event: React.FormEvent) => {
+        event.preventDefault()
+        if (saving) return
+
+        const input: BankAccountInput = {
+            bankBIC,
+            accountNumber: accountNumber.replace(/[\s.-]/g, ""),
+            accountName: accountName.trim().replace(/\s+/g, " ").toUpperCase(),
+        }
+        const found = validate(input)
+        setErrors(found)
+        if (Object.keys(found).length > 0) return
+
+        const bankName = participants?.find((p) => p.bic === input.bankBIC)?.name ?? input.bankBIC
+        const account: BankAccount = { ...input, bankName }
+
+        if (!willSave || !supplier) {
+            onDone({ account, saved: false })
+            onOpenChange(false)
+            return
+        }
+
+        setSaving(true)
+        setServerError(undefined)
+        try {
+            const res = await putSupplierBankAccount(supplier.vmedisId, input)
+            onDone({ account: res.bankAccount ?? account, saved: true })
+            toast.success(`Rekening ${supplier.name} disimpan`)
+            onOpenChange(false)
+        } catch (err) {
+            console.error("Failed to save supplier bank account:", err)
+            if (err instanceof DebtPaymentApiError && err.problems.length > 0) {
+                setServerError(err.problems.map((p) => p.message).join(" "))
+            } else if (err instanceof DebtPaymentApiError) {
+                setServerError(err.status === 401 ? "Anda tidak memiliki akses." : err.message)
+            } else {
+                setServerError("Server tidak dapat dihubungi. Silakan coba lagi.")
+            }
+        } finally {
+            setSaving(false)
+        }
+    }
+
+    const copyHint = async () => {
+        const digits = vmedisAccountHint.replace(/\D/g, "")
+        setAccountNumber(digits)
+        try {
+            await navigator.clipboard.writeText(vmedisAccountHint)
+        } catch {
+            // Filling the field is what matters.
+        }
+    }
+
+    return (
+        <DialogContent className="sm:max-w-[520px]">
+            <DialogHeader>
+                <DialogTitle>{title}</DialogTitle>
+                <DialogDescription>{description}</DialogDescription>
+            </DialogHeader>
+
+            <form id={formId} onSubmit={submit} className="flex flex-col gap-4">
+                {mode !== "payee" && vmedisAccountHint && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm">
+                        <span className="text-muted-foreground">No. rekening di Vmedis:</span>
+                        <span className="font-mono">{vmedisAccountHint}</span>
+                        <Button type="button" size="sm" variant="ghost" className="ml-auto h-7" onClick={copyHint}>
+                            <Copy className="h-3.5 w-3.5" /> Pakai angkanya
+                        </Button>
+                    </div>
+                )}
+
+                <div className="flex flex-col gap-1.5">
+                    <Label htmlFor={`${formId}-bank`}>Bank</Label>
+                    <BankCombobox
+                        id={`${formId}-bank`}
+                        value={bankBIC}
+                        onChange={setBankBIC}
+                        participants={participants}
+                        isLoading={isLoading}
+                        error={participantsError}
+                        aria-invalid={!!errors.bankBIC}
+                    />
+                    {errors.bankBIC && <p className="text-sm text-destructive">{errors.bankBIC}</p>}
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                    <Label htmlFor={`${formId}-number`}>Nomor rekening</Label>
+                    <Input
+                        id={`${formId}-number`}
+                        inputMode="numeric"
+                        autoComplete="off"
+                        placeholder="Hanya angka, maks. 19 digit"
+                        value={accountNumber}
+                        onChange={(e) => setAccountNumber(e.target.value)}
+                        aria-invalid={!!errors.accountNumber}
+                    />
+                    {errors.accountNumber && <p className="text-sm text-destructive">{errors.accountNumber}</p>}
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                    <Label htmlFor={`${formId}-name`}>Nama pemilik rekening</Label>
+                    <Input
+                        id={`${formId}-name`}
+                        autoComplete="off"
+                        placeholder="Sesuai buku tabungan / rekening koran"
+                        value={accountName}
+                        onChange={(e) => setAccountName(e.target.value)}
+                        aria-invalid={!!errors.accountName}
+                    />
+                    <p className={cn("text-xs", errors.accountName ? "text-destructive" : "text-muted-foreground")}>
+                        {errors.accountName ?? "Huruf, angka, spasi dan . , / - ' saja."}
+                    </p>
+                </div>
+
+                {mode === "change" && (
+                    <fieldset className="flex flex-col gap-2">
+                        <legend className="mb-2 text-sm font-medium">Berlaku untuk</legend>
+                        <ScopeOption
+                            name={`${formId}-scope`}
+                            checked={scope === "one_time"}
+                            onSelect={() => setScope("one_time")}
+                            title="Hanya transfer ini"
+                            hint="Rekening tersimpan tidak berubah."
+                        />
+                        <ScopeOption
+                            name={`${formId}-scope`}
+                            checked={scope === "permanent"}
+                            onSelect={() => setScope("permanent")}
+                            title="Simpan permanen"
+                            hint="Ganti rekening tersimpan; dipakai untuk pembayaran berikutnya. Perubahan dicatat."
+                        />
+                    </fieldset>
+                )}
+
+                {serverError && (
+                    <Alert variant="destructive">
+                        <AlertDescription>{serverError}</AlertDescription>
+                    </Alert>
+                )}
+            </form>
+
+            <DialogFooter className="gap-2">
+                <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+                    Batal
+                </Button>
+                <Button type="submit" form={formId} disabled={saving}>
+                    {saving && <Loader2 className="animate-spin" />}
+                    {willSave ? "Simpan rekening" : "Pakai rekening ini"}
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    )
+}
+
+function ScopeOption({
+    name,
+    checked,
+    onSelect,
+    title,
+    hint,
+}: {
+    name: string
+    checked: boolean
+    onSelect: () => void
+    title: string
+    hint: string
+}): React.ReactElement {
+    return (
+        <label
+            className={cn(
+                "flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 text-sm",
+                checked && "border-foreground",
+            )}
+        >
+            <input type="radio" name={name} checked={checked} onChange={onSelect} className="mt-1 accent-foreground" />
+            <span>
+                <span className="font-medium">{title}</span>
+                <br />
+                <span className="text-muted-foreground">{hint}</span>
+            </span>
+        </label>
+    )
+}

@@ -87,6 +87,15 @@ export const apiRules: ApiRule[] = [
         write: ADMIN_STAFF,
     },
     {
+        // Pembayaran Hutang: supplier debts, bank accounts and OCBC BI-FAST
+        // files. The backend also checks the role.
+        source: "/api/debt-payments",
+        backend: "vmedis",
+        target: "/v1/debt-payments",
+        read: ADMIN_STAFF,
+        write: ADMIN_STAFF,
+    },
+    {
         source: "/api/suppliers",
         backend: "vmedis",
         target: "/v1/suppliers",

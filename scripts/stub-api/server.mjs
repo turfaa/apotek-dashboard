@@ -912,6 +912,211 @@ function getProcurementInvoice(m) {
     }
 }
 
+// Pembayaran Hutang: unpaid supplier invoices (made up), supplier bank
+// accounts and the OCBC files made from them. Files are kept in memory.
+const debtSuppliers = [
+    { vmedisId: 11, name: "PT SUMBER SEHAT" },
+    { vmedisId: 12, name: "PT MEDIKA JAYA" },
+    { vmedisId: 13, name: "CV FARMA MANDIRI" },
+]
+
+const unpaidDebts = [
+    [501, "FKT-2611-0042", "PO-0101", 40, 11, "1250000", "0", "0"],
+    [502, "FKT-2611-0057", "PO-0102", 33, 11, "875500.50", "200000", "0"],
+    [503, "INV/MJ/2611/118", "", 25, 12, "3420000", "0", "120000"],
+    [504, "INV/MJ/2612/007", "PO-0110", 8, 12, "1980000", "0", "0"],
+    [505, "FM-778", "", 5, 13, "640000", "0", "0"],
+].map(([vmedisId, invoiceNumber, poNumber, age, supplierId, total, paid, returned]) => ({
+    vmedisId,
+    invoiceNumber,
+    poNumber,
+    invoiceDate: iso(daysAgo(age)),
+    supplier: debtSuppliers.find((s) => s.vmedisId === supplierId),
+    debtTotal: total,
+    paidTotal: paid,
+    returnTotal: returned,
+    outstanding: String(Number(total) - Number(paid) - Number(returned)),
+}))
+
+const supplierAccounts = new Map([
+    [11, { bankBIC: "CENAIDJA", accountNumber: "3333333333", accountName: "PT SUMBER SEHAT" }],
+])
+const supplierAccountChanges = new Map()
+const vmedisAccountHints = new Map([[12, "BCA 4444444444 a.n. PT MEDIKA JAYA"]])
+const debtFiles = []
+
+function supplierAccountView(id) {
+    const account = supplierAccounts.get(id)
+    if (!account) return null
+    return { ...account, bankName: bifastParticipants.find((p) => p.bic === account.bankBIC)?.name ?? "" }
+}
+
+function debtView(d) {
+    const inEarlierFiles = debtFiles
+        .filter((f) => f.transfers.some((t) => t.invoices.some((i) => i.vmedisId === d.vmedisId)))
+        .map((f) => ({ fileId: f.id, filename: f.filename, createdAt: f.createdAt }))
+    return { ...d, inEarlierFiles }
+}
+
+function listDebts() {
+    return {
+        fetchedAt: iso(new Date()),
+        debts: unpaidDebts.map(debtView),
+        suppliers: debtSuppliers.map((s) => ({
+            ...s,
+            bankAccount: supplierAccountView(s.vmedisId),
+            vmedisAccountHint: vmedisAccountHints.get(s.vmedisId) ?? "",
+            accountChangedSinceLastFile: false,
+        })),
+        remarkMaxLen: 100,
+        configured: true,
+        debitAccountNo: "000000000000",
+    }
+}
+
+function previewDebts(_m, body) {
+    const ids = body?.invoiceIds ?? []
+    const chosen = unpaidDebts.filter((d) => ids.includes(d.vmedisId))
+    const gone = ids.filter((id) => !chosen.some((d) => d.vmedisId === id))
+    if (gone.length > 0) {
+        return raw(409, {}, { error: "invoices changed", changedInvoices: gone.map((vmedisId) => ({ vmedisId, reason: "gone" })) })
+    }
+    const bySupplier = Map.groupBy(chosen, (d) => d.supplier.vmedisId)
+    const transfers = [...bySupplier.values()].map((invoices) => {
+        invoices.sort((a, b) => a.invoiceDate.localeCompare(b.invoiceDate))
+        const total = invoices.reduce((s, d) => s + Number(d.outstanding), 0)
+        const supplier = invoices[0].supplier
+        return {
+            supplier,
+            invoices: invoices.map(debtView),
+            outstandingTotal: total.toFixed(2),
+            amount: String(Math.ceil(total)),
+            defaultRemark: invoices.map((d) => d.invoiceNumber.toUpperCase().replace(/[^A-Z0-9 ,./'-]/g, "")).join(" "),
+            bankAccount: supplierAccountView(supplier.vmedisId),
+            vmedisAccountHint: vmedisAccountHints.get(supplier.vmedisId) ?? "",
+            accountChangedSinceLastFile: false,
+        }
+    })
+    return { fetchedAt: iso(new Date()), transfers, remarkMaxLen: 100 }
+}
+
+function supplierAccountResponse(id) {
+    return {
+        supplier: debtSuppliers.find((s) => s.vmedisId === id) ?? { vmedisId: id, name: `Supplier #${id}` },
+        bankAccount: supplierAccountView(id),
+        vmedisAccountHint: vmedisAccountHints.get(id) ?? "",
+        changes: supplierAccountChanges.get(id) ?? [],
+    }
+}
+
+function putSupplierAccount(m, body) {
+    const id = Number(m[1])
+    const bankBIC = String(body?.bankBIC ?? "").toUpperCase()
+    const accountNumber = String(body?.accountNumber ?? "").trim()
+    const accountName = String(body?.accountName ?? "").trim()
+    if (!bifastParticipants.some((p) => p.bic === bankBIC)) return raw(400, {}, { error: "bank tidak ada di daftar BI-FAST OCBC" })
+    if (!/^[0-9]{1,19}$/.test(accountNumber)) return raw(400, {}, { error: "nomor rekening harus 1 sampai 19 angka" })
+    if (!accountName) return raw(400, {}, { error: "nama pemilik rekening wajib diisi" })
+    const old = supplierAccountView(id)
+    supplierAccounts.set(id, { bankBIC, accountNumber, accountName })
+    supplierAccountChanges.set(id, [
+        { changedAt: iso(new Date()), changedByEmail: "admin@example.com", old, new: supplierAccountView(id), fileId: null },
+        ...(supplierAccountChanges.get(id) ?? []),
+    ])
+    return supplierAccountResponse(id)
+}
+
+function fileSummary(f) {
+    const { transfers: _transfers, content: _content, sha256: _sha, ...summary } = f
+    return summary
+}
+
+function listDebtFiles(_m, _b, q) {
+    const from = q.get("from")
+    const to = q.get("to")
+    const createdBy = q.get("createdBy")
+    const text = (q.get("q") ?? "").toLowerCase()
+    const page = Number(q.get("page") ?? 1)
+    const pageSize = Number(q.get("pageSize") ?? 20)
+    const files = debtFiles
+        .filter((f) => !from || ymd(new Date(f.createdAt)) >= from)
+        .filter((f) => !to || ymd(new Date(f.createdAt)) <= to)
+        .filter((f) => !createdBy || f.createdByEmail === createdBy)
+        .filter((f) => !text || JSON.stringify([f.filename, f.payees, f.transfers.map((t) => t.invoices.map((i) => i.invoiceNumber))]).toLowerCase().includes(text))
+        .toReversed()
+    return { files: files.slice((page - 1) * pageSize, page * pageSize).map(fileSummary), total: files.length, page, pageSize }
+}
+
+// Not OCBC's layout: one padded stub line per transfer, just to download.
+function createDebtFile(_m, body) {
+    const transfers = body?.transfers ?? []
+    if (!body?.valueDate || transfers.length === 0) return raw(400, {}, { error: "valueDate and transfers are required" })
+    const existing = debtFiles.find((f) => f.requestId === body.requestId)
+    const created = new Date()
+    const yymm = ymd(created).slice(2, 7).replace("-", "")
+    const seq = debtFiles.length + 1
+    const file = existing ?? {
+        id: seq,
+        requestId: body.requestId,
+        filename: `OCBC_BIFAST_HUTANG_${ymd(created).replaceAll("-", "")}_${String(seq).padStart(3, "0")}.txt`,
+        createdAt: iso(created),
+        createdByEmail: "admin@example.com",
+        valueDate: body.valueDate,
+        transferCount: transfers.length,
+        invoiceCount: transfers.reduce((s, t) => s + t.invoices.length, 0),
+        total: transfers.reduce((s, t) => s + Number(t.amount), 0).toFixed(2),
+        payees: [],
+        sha256: "0".repeat(64),
+        transfers: transfers.map((t, i) => {
+            const supplier = debtSuppliers.find((s) => s.vmedisId === t.supplierVmedisId) ?? null
+            const account = t.bankAccount ?? supplierAccounts.get(t.supplierVmedisId)
+            if (t.saveBankAccount && t.bankAccount && supplier) supplierAccounts.set(supplier.vmedisId, t.bankAccount)
+            const invoices = t.invoices.map(({ vmedisId }) => unpaidDebts.find((d) => d.vmedisId === vmedisId)).filter(Boolean)
+            const outstandingTotal = invoices.reduce((s, d) => s + Number(d.outstanding), 0).toFixed(2)
+            return {
+                position: i + 1,
+                customerRef: `HT${yymm}-${seq}-${i + 1}`,
+                supplier,
+                manual: Boolean(t.manual),
+                payeeName: supplier?.name ?? t.payeeName ?? "",
+                bankAccount: { ...account, bankName: bifastParticipants.find((p) => p.bic === account?.bankBIC)?.name ?? "" },
+                accountSource: t.manual ? "manual" : t.bankAccount && !t.saveBankAccount ? "one_time" : "saved",
+                amount: t.amount,
+                outstandingTotal,
+                remark: t.remark,
+                amountEdited: Number(t.amount) !== Math.ceil(Number(outstandingTotal)),
+                remarkEdited: false,
+                invoices: invoices.map((d) => ({
+                    vmedisId: d.vmedisId,
+                    invoiceNumber: d.invoiceNumber,
+                    invoiceDate: d.invoiceDate,
+                    debtTotal: d.debtTotal,
+                    outstanding: d.outstanding,
+                })),
+            }
+        }),
+    }
+    if (!existing) {
+        file.payees = file.transfers.map((t) => t.payeeName)
+        file.content = file.transfers.map((t) => `STUB ${t.customerRef} ${t.amount}`.padEnd(7709, " ") + "\r\n").join("")
+        debtFiles.push(file)
+    }
+    return raw(200, { ...attachment("text/plain; charset=us-ascii", file.filename), "X-File-Id": String(file.id), "Access-Control-Expose-Headers": "Content-Disposition, X-File-Id" }, Buffer.from(file.content, "ascii"))
+}
+
+function getDebtFile(m) {
+    const file = debtFiles.find((f) => f.id === Number(m[1]))
+    if (!file) return raw(404, {}, { error: "file not found" })
+    const { content: _content, requestId: _requestId, ...detail } = file
+    return detail
+}
+
+function downloadDebtFile(m) {
+    const file = debtFiles.find((f) => f.id === Number(m[1]))
+    if (!file) return raw(404, {}, { error: "file not found" })
+    return raw(200, { ...attachment("text/plain; charset=us-ascii", file.filename), "X-File-Id": String(file.id) }, Buffer.from(file.content, "ascii"))
+}
+
 // ---------------------------------------------------------------------------
 // Routes: [method, path regex (after /vmedis/api or /hris/api), handler]
 // ---------------------------------------------------------------------------
@@ -951,6 +1156,16 @@ const vmedis = [
         return po ?? raw(404, {}, { error: "purchase order not found" })
     }],
     ["GET", /^\/v1\/procurements\/purchase-orders\/(\d+)\/pdf$/, purchaseOrderPdf],
+    ["GET", /^\/v1\/debt-payments\/debts$/, listDebts],
+    ["GET", /^\/v1\/debt-payments\/bank-participants$/, () => bifastParticipants],
+    ["POST", /^\/v1\/debt-payments\/preview$/, previewDebts],
+    ["GET", /^\/v1\/debt-payments\/suppliers\/(\d+)\/bank-account$/, (m) => supplierAccountResponse(Number(m[1]))],
+    ["PUT", /^\/v1\/debt-payments\/suppliers\/(\d+)\/bank-account$/, putSupplierAccount],
+    ["GET", /^\/v1\/debt-payments\/files\/creators$/, () => [...new Set(debtFiles.map((f) => f.createdByEmail))]],
+    ["GET", /^\/v1\/debt-payments\/files$/, listDebtFiles],
+    ["POST", /^\/v1\/debt-payments\/files$/, createDebtFile],
+    ["GET", /^\/v1\/debt-payments\/files\/(\d+)$/, getDebtFile],
+    ["GET", /^\/v1\/debt-payments\/files\/(\d+)\/download$/, downloadDebtFile],
     ["GET", /^\/v1\/procurements\/invoice-calculators$/, () => ({
         calculators: [
             { supplier: "PT Sumber Sehat", shouldRound: true, components: [{ name: "Subtotal", multiplier: 1 }, { name: "PPN", multiplier: 0.11 }] },
