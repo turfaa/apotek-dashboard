@@ -310,8 +310,14 @@ export function sanitizeText(text: string): string {
     return text.toUpperCase().replace(/[^A-Z0-9 ,./'-]/g, "")
 }
 
-// The BI-FAST limit of one transfer.
+// The BI-FAST limit of one transfer. Transfers to OCBC accounts have none.
 export const maxTransferAmount = 250_000_000
 
-// OCBC's own BIC: an OCBC account is an in-house transfer, not BI-FAST.
+// OCBC's own BIC, and its sharia unit's (OCBC UUS). Accounts at these banks
+// are paid by Internal Fund Transfer (IFT), not BI-FAST.
 export const ocbcBIC = "NISPIDJA"
+export const ocbcSyariahBIC = "SYONIDJ1"
+
+export function isInHouse(bankBIC: string | null | undefined): boolean {
+    return bankBIC === ocbcBIC || bankBIC === ocbcSyariahBIC
+}

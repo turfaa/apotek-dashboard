@@ -5,6 +5,7 @@ import {
     PreviewTransfer,
     SupplierRef,
     TransferInput,
+    isInHouse,
     maxTransferAmount,
     sanitizeText,
     toCents,
@@ -135,7 +136,7 @@ export function draftIssues(d: TransferDraft, remarkMaxLen: number): DraftIssue[
         issues.push({ field: "amount", message: "Nominal harus lebih dari 0." })
     } else if (!Number.isInteger(d.amount)) {
         issues.push({ field: "amount", message: "Nominal harus rupiah bulat, tanpa sen." })
-    } else if (d.amount > maxTransferAmount) {
+    } else if (d.amount > maxTransferAmount && !isInHouse(d.account?.bankBIC)) {
         issues.push({ field: "amount", message: "Melebihi batas BI-FAST Rp 250.000.000; bayar manual di OCBC." })
     }
 

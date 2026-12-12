@@ -190,7 +190,7 @@ export function ReviewStep({
                     />
                 </div>
                 <Info label="Dari rekening" value={debitAccountNo ? `OCBC ${debitAccountNo}` : "OCBC"} mono />
-                <Info label="Metode" value="BI-FAST (maks. Rp 250 juta per transfer)" />
+                <Info label="Metode" value="BI-FAST (maks. Rp 250 juta per transfer); sesama OCBC lewat transfer internal" />
             </div>
 
             {alreadyPaid.length > 0 && (

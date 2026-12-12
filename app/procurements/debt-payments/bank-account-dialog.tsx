@@ -22,7 +22,6 @@ import {
     BankAccountInput,
     DebtPaymentApiError,
     SupplierRef,
-    ocbcBIC,
     putSupplierBankAccount,
 } from "@/lib/api/debt-payment"
 import { cn } from "@/lib/utils"
@@ -61,7 +60,6 @@ interface FieldErrors {
 function validate(input: BankAccountInput): FieldErrors {
     const errors: FieldErrors = {}
     if (!input.bankBIC) errors.bankBIC = "Pilih bank."
-    else if (input.bankBIC === ocbcBIC) errors.bankBIC = "Rekening OCBC bukan BI-FAST; bayar manual di OCBC."
     if (!/^[0-9]{1,19}$/.test(input.accountNumber)) errors.accountNumber = "Hanya angka, 1 sampai 19 digit."
     if (!input.accountName.trim()) errors.accountName = "Isi nama pemilik rekening."
     else if (input.accountName.trim().length > 100 || !/^[A-Za-z0-9 .,/'-]+$/.test(input.accountName.trim())) {
