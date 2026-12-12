@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { useSuppliers } from "@/lib/api/hooks"
+import { useDebtPaymentPayees, useSuppliers } from "@/lib/api/hooks"
 import {
     BankAccount,
     DebtPaymentApiError,
@@ -78,6 +78,7 @@ export function ReviewStep({
     const [serverProblems, setServerProblems] = useState<Problem[]>([])
     const [error, setError] = useState<string>()
     const [dialog, setDialog] = useState<DialogState>()
+    const { data: payees } = useDebtPaymentPayees()
 
     const update = (key: string, change: Partial<TransferDraft>) => {
         setServerProblems([])
@@ -140,7 +141,17 @@ export function ReviewStep({
 
     const onDialogDone = (result: BankAccountDialogResult) => {
         if (!dialogDraft) return
-        if (result.saved) {
+        if (result.payee) {
+            // The saved payee's account now applies to every transfer to it.
+            const payee = { id: result.payee.id, name: result.payee.name }
+            setDrafts((ds) =>
+                ds.map((d) =>
+                    d.key === dialogDraft.key || d.payee?.id === payee.id
+                        ? { ...d, payee, payeeName: payee.name, account: result.account, accountSource: "saved" }
+                        : d,
+                ),
+            )
+        } else if (result.saved) {
             // The saved account now applies to every transfer to this supplier.
             setDrafts((ds) =>
                 ds.map((d) =>
@@ -153,7 +164,7 @@ export function ReviewStep({
         } else {
             update(dialogDraft.key, {
                 account: result.account,
-                accountSource: dialogDraft.supplier ? "one_time" : "manual",
+                accountSource: dialogDraft.supplier || dialogDraft.payee ? "one_time" : "manual",
             })
         }
     }
@@ -272,8 +283,16 @@ export function ReviewStep({
                 onOpenChange={(open) => !open && setDialog(undefined)}
                 mode={dialog?.mode ?? "payee"}
                 supplier={dialogDraft?.supplier ?? null}
+                payee={dialogDraft?.payee ?? null}
+                payeeName={dialogDraft?.payeeName ?? ""}
                 current={dialogDraft?.account ?? null}
-                saved={dialogDraft?.accountSource === "saved" ? dialogDraft.account : null}
+                saved={
+                    dialogDraft?.payee
+                        ? (payees?.find((p) => p.id === dialogDraft.payee?.id)?.bankAccount ?? null)
+                        : dialogDraft?.accountSource === "saved"
+                            ? dialogDraft.account
+                            : null
+                }
                 vmedisAccountHint={dialogDraft?.vmedisAccountHint ?? ""}
                 onDone={onDialogDone}
             />
@@ -339,7 +358,7 @@ function TransferCard({
                 <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="text-base font-semibold">
-                            {d.manual ? d.supplier?.name || d.payeeName || "Transfer manual" : d.supplier?.name}
+                            {d.manual ? d.supplier?.name || d.payee?.name || d.payeeName || "Transfer manual" : d.supplier?.name}
                         </span>
                         {d.manual && (
                             <Badge variant="outline" className="border-indigo-300 text-indigo-800 dark:text-indigo-200">
@@ -370,7 +389,7 @@ function TransferCard({
                     )}
                     {d.manual && (
                         <div className="mt-0.5 text-sm text-muted-foreground">
-                            Pilih supplier (rekening tersimpan dipakai) atau isi penerima baru.
+                            Pilih supplier atau penerima tersimpan (rekening tersimpan dipakai), atau isi penerima baru.
                         </div>
                     )}
                 </div>
@@ -484,7 +503,7 @@ function AccountRow({
     disabled: boolean
     onAccount: (mode: BankAccountDialogMode) => void
 }): React.ReactElement | null {
-    if (d.manual && !d.supplier && !d.payeeName.trim() && !d.account) return null
+    if (d.manual && !d.supplier && !d.payee && !d.payeeName.trim() && !d.account) return null
 
     if (!d.account) {
         const isSupplier = d.supplier !== null
@@ -516,7 +535,7 @@ function AccountRow({
             <Button
                 size="sm"
                 variant="outline"
-                onClick={() => onAccount(d.supplier ? "change" : "payee")}
+                onClick={() => onAccount(d.supplier ? "change" : d.payee ? "savedPayee" : "payee")}
                 disabled={disabled}
             >
                 Ubah rekening
@@ -526,7 +545,10 @@ function AccountRow({
 }
 
 // A manual transfer's payee: a supplier from the Vmedis supplier list, whose
-// saved account is used, or a new payee typed by the operator.
+// saved account is used, a saved payee with its saved account, or a new payee
+// typed by the operator (who can save it from the account dialog).
+type PayeeKind = "supplier" | "saved" | "new"
+
 function PayeePicker({
     draft: d,
     disabled,
@@ -537,21 +559,45 @@ function PayeePicker({
     onChange: (change: Partial<TransferDraft>) => void
 }): React.ReactElement {
     const supplierId = useId()
+    const savedId = useId()
     const nameId = useId()
     const { data } = useSuppliers()
-    const [mode, setMode] = useState<"supplier" | "new">(d.supplier || !d.payeeName ? "supplier" : "new")
+    const { data: payees, error: payeesError } = useDebtPaymentPayees()
+    const [chosenKind, setChosenKind] = useState<PayeeKind>(
+        d.supplier ? "supplier" : d.payee ? "saved" : d.payeeName ? "new" : "supplier",
+    )
     const [loading, setLoading] = useState(false)
 
+    // A payee saved from the account dialog shows as saved.
+    const kind: PayeeKind = d.payee ? "saved" : d.supplier ? "supplier" : chosenKind
+
     const suppliers = (data?.suppliers ?? []).map(({ vmedisId, name }) => ({ vmedisId, name }))
+    // The combobox keys options by vmedisId; here it is the payee's ID.
+    const payeeOptions = (payees ?? []).map(({ id, name }) => ({ vmedisId: id, name }))
+
+    const cleared: Partial<TransferDraft> = {
+        supplier: null,
+        payee: null,
+        payeeName: "",
+        account: null,
+        accountSource: "none",
+        vmedisAccountHint: "",
+    }
+
+    const choose = (next: PayeeKind) => {
+        if (next === kind) return
+        setChosenKind(next)
+        onChange(cleared)
+    }
 
     const pickSupplier = async (vmedisId: number | null) => {
         const supplier = suppliers.find((s) => s.vmedisId === vmedisId)
         if (!supplier) {
-            onChange({ supplier: null, account: null, accountSource: "none", vmedisAccountHint: "" })
+            onChange(cleared)
             return
         }
 
-        onChange({ supplier, payeeName: "", account: null, accountSource: "none", vmedisAccountHint: "" })
+        onChange({ ...cleared, supplier })
         setLoading(true)
         try {
             const res = await getSupplierBankAccount(supplier.vmedisId)
@@ -570,38 +616,47 @@ function PayeePicker({
         }
     }
 
+    const pickPayee = (id: number | null) => {
+        const payee = payees?.find((p) => p.id === id)
+        if (!payee) {
+            onChange(cleared)
+            return
+        }
+
+        onChange({
+            ...cleared,
+            payee: { id: payee.id, name: payee.name },
+            payeeName: payee.name,
+            account: payee.bankAccount,
+            accountSource: "saved",
+        })
+    }
+
+    const kinds: { kind: PayeeKind; label: string }[] = [
+        { kind: "supplier", label: "Supplier" },
+        { kind: "saved", label: "Penerima tersimpan" },
+        { kind: "new", label: "Penerima baru" },
+    ]
+
     return (
         <div className="flex flex-wrap items-end gap-3">
             <div className="flex gap-1 rounded-md border p-1" role="group" aria-label="Jenis penerima">
-                <Button
-                    type="button"
-                    size="sm"
-                    variant={mode === "supplier" ? "secondary" : "ghost"}
-                    onClick={() => {
-                        setMode("supplier")
-                        onChange({ payeeName: "", account: null, accountSource: "none" })
-                    }}
-                    disabled={disabled}
-                    aria-pressed={mode === "supplier"}
-                >
-                    Supplier
-                </Button>
-                <Button
-                    type="button"
-                    size="sm"
-                    variant={mode === "new" ? "secondary" : "ghost"}
-                    onClick={() => {
-                        setMode("new")
-                        onChange({ supplier: null, account: null, accountSource: "none", vmedisAccountHint: "" })
-                    }}
-                    disabled={disabled}
-                    aria-pressed={mode === "new"}
-                >
-                    Penerima baru
-                </Button>
+                {kinds.map((k) => (
+                    <Button
+                        key={k.kind}
+                        type="button"
+                        size="sm"
+                        variant={kind === k.kind ? "secondary" : "ghost"}
+                        onClick={() => choose(k.kind)}
+                        disabled={disabled}
+                        aria-pressed={kind === k.kind}
+                    >
+                        {k.label}
+                    </Button>
+                ))}
             </div>
 
-            {mode === "supplier" ? (
+            {kind === "supplier" && (
                 <div className="flex min-w-[240px] flex-1 flex-col gap-1.5">
                     <Label htmlFor={supplierId}>Penerima</Label>
                     <SupplierCombobox
@@ -613,7 +668,31 @@ function PayeePicker({
                         disabled={disabled || loading || !data}
                     />
                 </div>
-            ) : (
+            )}
+
+            {kind === "saved" && (
+                <div className="flex min-w-[240px] flex-1 flex-col gap-1.5">
+                    <Label htmlFor={savedId}>Penerima</Label>
+                    <SupplierCombobox
+                        id={savedId}
+                        suppliers={payeeOptions}
+                        value={d.payee?.id ?? null}
+                        onChange={pickPayee}
+                        placeholder={
+                            payeesError
+                                ? "Gagal memuat penerima tersimpan"
+                                : !payees
+                                    ? "Memuat penerima tersimpan…"
+                                    : payees.length === 0
+                                        ? "Belum ada; simpan dari Penerima baru"
+                                        : "Pilih penerima tersimpan"
+                        }
+                        disabled={disabled || !payees || payees.length === 0}
+                    />
+                </div>
+            )}
+
+            {kind === "new" && (
                 <div className="flex min-w-[240px] flex-1 flex-col gap-1.5">
                     <Label htmlFor={nameId}>Nama penerima</Label>
                     <Input

@@ -1026,6 +1026,48 @@ function putSupplierAccount(m, body) {
     return supplierAccountResponse(id)
 }
 
+const debtPayees = [
+    { id: 1, name: "Tukang Servis AC", bankBIC: "BMRIIDJA", accountNumber: "5555555555", accountName: "BUDI" },
+]
+
+function payeeView(p) {
+    const { bankBIC, accountNumber, accountName, ...rest } = p
+    return {
+        ...rest,
+        bankAccount: { bankBIC, accountNumber, accountName, bankName: bifastParticipants.find((b) => b.bic === bankBIC)?.name ?? "" },
+        createdAt: iso(new Date()),
+        updatedAt: iso(new Date()),
+        updatedByEmail: "admin@example.com",
+    }
+}
+
+function savePayee(m, body) {
+    const id = m[1] ? Number(m[1]) : 0
+    const name = String(body?.name ?? "").trim().replace(/\s+/g, " ")
+    const account = body?.bankAccount ?? {}
+    const bankBIC = String(account.bankBIC ?? "").toUpperCase()
+    const accountNumber = String(account.accountNumber ?? "").trim()
+    const accountName = String(account.accountName ?? "").trim().toUpperCase()
+    const problem = (field, message) => raw(422, {}, { error: "transfer belum valid", problems: [{ index: -1, field, message }] })
+    if (!name) return problem("name", "nama penerima wajib diisi")
+    if (debtPayees.some((p) => p.id !== id && p.name.toLowerCase() === name.toLowerCase())) {
+        return problem("name", `penerima bernama "${name}" sudah tersimpan; pilih dari penerima tersimpan`)
+    }
+    if (!bifastParticipants.some((p) => p.bic === bankBIC)) return problem("bankAccount.bankBIC", "bank tidak ada di daftar peserta BI-FAST OCBC")
+    if (!/^[0-9]{1,19}$/.test(accountNumber)) return problem("bankAccount.accountNumber", "nomor rekening harus 1-19 angka")
+    if (!accountName) return problem("bankAccount.accountName", "nama pemilik rekening wajib diisi")
+    const fields = { name, bankBIC, accountNumber, accountName }
+    if (id) {
+        const payee = debtPayees.find((p) => p.id === id)
+        if (!payee) return raw(404, {}, { error: "penerima tersimpan tidak ditemukan" })
+        Object.assign(payee, fields)
+        return payeeView(payee)
+    }
+    const payee = { id: Math.max(0, ...debtPayees.map((p) => p.id)) + 1, ...fields }
+    debtPayees.push(payee)
+    return raw(201, {}, payeeView(payee))
+}
+
 function fileSummary(f) {
     const { transfers: _transfers, content: _content, sha256: _sha, ...summary } = f
     return summary
@@ -1069,7 +1111,8 @@ function createDebtFile(_m, body) {
         sha256: "0".repeat(64),
         transfers: transfers.map((t, i) => {
             const supplier = debtSuppliers.find((s) => s.vmedisId === t.supplierVmedisId) ?? null
-            const account = t.bankAccount ?? supplierAccounts.get(t.supplierVmedisId)
+            const payee = debtPayees.find((p) => p.id === t.payeeId) ?? null
+            const account = t.bankAccount ?? (payee ? payeeView(payee).bankAccount : supplierAccounts.get(t.supplierVmedisId))
             if (t.saveBankAccount && t.bankAccount && supplier) supplierAccounts.set(supplier.vmedisId, t.bankAccount)
             const invoices = t.invoices.map(({ vmedisId }) => unpaidDebts.find((d) => d.vmedisId === vmedisId)).filter(Boolean)
             const outstandingTotal = invoices.reduce((s, d) => s + Number(d.outstanding), 0).toFixed(2)
@@ -1077,10 +1120,12 @@ function createDebtFile(_m, body) {
                 position: i + 1,
                 customerRef: `HT${yymm}-${seq}-${i + 1}`,
                 supplier,
+                payeeId: payee?.id ?? null,
                 manual: Boolean(t.manual),
-                payeeName: supplier?.name ?? t.payeeName ?? "",
+                payeeName: supplier?.name ?? payee?.name ?? t.payeeName ?? "",
                 bankAccount: { ...account, bankName: bifastParticipants.find((p) => p.bic === account?.bankBIC)?.name ?? "" },
-                accountSource: t.manual ? "manual" : t.bankAccount && !t.saveBankAccount ? "one_time" : "saved",
+                accountSource:
+                    t.manual && !supplier && !payee ? "manual" : t.bankAccount && !t.saveBankAccount ? "one_time" : "saved",
                 amount: t.amount,
                 outstandingTotal,
                 remark: t.remark,
@@ -1159,6 +1204,9 @@ const vmedis = [
     ["GET", /^\/v1\/debt-payments\/debts$/, listDebts],
     ["GET", /^\/v1\/debt-payments\/bank-participants$/, () => bifastParticipants],
     ["POST", /^\/v1\/debt-payments\/preview$/, previewDebts],
+    ["GET", /^\/v1\/debt-payments\/payees$/, () => debtPayees.map(payeeView)],
+    ["POST", /^\/v1\/debt-payments\/payees$/, savePayee],
+    ["PUT", /^\/v1\/debt-payments\/payees\/(\d+)$/, savePayee],
     ["GET", /^\/v1\/debt-payments\/suppliers\/(\d+)\/bank-account$/, (m) => supplierAccountResponse(Number(m[1]))],
     ["PUT", /^\/v1\/debt-payments\/suppliers\/(\d+)\/bank-account$/, putSupplierAccount],
     ["GET", /^\/v1\/debt-payments\/files\/creators$/, () => [...new Set(debtFiles.map((f) => f.createdByEmail))]],

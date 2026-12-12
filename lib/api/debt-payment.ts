@@ -81,9 +81,26 @@ export interface PreviewResponse {
     remarkMaxLen: number
 }
 
+// A saved payee of manual transfers who is not a supplier.
+export interface SavedPayee {
+    id: number
+    name: string
+    bankAccount: BankAccount
+    createdAt: string
+    updatedAt: string
+    updatedByEmail: string
+}
+
+export interface PayeeInput {
+    name: string
+    bankAccount: BankAccountInput
+}
+
 export interface TransferInput {
     supplierVmedisId?: number
     manual?: boolean
+    // A saved payee, paid to its saved account unless bankAccount is sent.
+    payeeId?: number
     payeeName?: string
     invoices: { vmedisId: number; outstanding: string }[]
     amount: string
@@ -138,6 +155,7 @@ export interface FileTransfer {
     position: number
     customerRef: string
     supplier: SupplierRef | null
+    payeeId: number | null
     manual: boolean
     payeeName: string
     bankAccount: BankAccount
@@ -249,6 +267,18 @@ export function getSupplierBankAccount(vmedisId: number): Promise<SupplierBankAc
 
 export function putSupplierBankAccount(vmedisId: number, account: BankAccountInput): Promise<SupplierBankAccountResponse> {
     return request("PUT", `/suppliers/${vmedisId}/bank-account`, account)
+}
+
+export function listPayees(): Promise<SavedPayee[]> {
+    return request("GET", "/payees")
+}
+
+export function createPayee(input: PayeeInput): Promise<SavedPayee> {
+    return request("POST", "/payees", input)
+}
+
+export function updatePayee(id: number, input: PayeeInput): Promise<SavedPayee> {
+    return request("PUT", `/payees/${id}`, input)
 }
 
 export function listFiles(filters: FileFilters): Promise<FilesResponse> {

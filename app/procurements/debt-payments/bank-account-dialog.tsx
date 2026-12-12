@@ -3,6 +3,7 @@
 import { useId, useState } from "react"
 import { Copy, Loader2 } from "lucide-react"
 import { toast } from "sonner"
+import { mutate } from "swr"
 import { BankCombobox } from "@/components/bank-combobox"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -16,26 +17,35 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { useDebtPaymentBankParticipants } from "@/lib/api/hooks"
+import { debtPaymentPayeesKey, useDebtPaymentBankParticipants } from "@/lib/api/hooks"
 import {
     BankAccount,
     BankAccountInput,
     DebtPaymentApiError,
+    SavedPayee,
     SupplierRef,
+    createPayee,
     putSupplierBankAccount,
+    updatePayee,
 } from "@/lib/api/debt-payment"
 import { cn } from "@/lib/utils"
+import { SavedPayeeRef } from "./drafts"
 
 // The account dialogs of the review step:
 // - "first": a supplier with no saved account. Saving stores it for next time.
 // - "change": a supplier's account, for this transfer only or permanently.
-// - "payee": a manual transfer's payee who is not a supplier; never saved.
-export type BankAccountDialogMode = "first" | "change" | "payee"
+// - "payee": a manual transfer's payee who is not a supplier, typed by the
+//   operator: for this transfer only, or saved as a payee for next time.
+// - "savedPayee": a saved payee's account, for this transfer only or
+//   permanently.
+export type BankAccountDialogMode = "first" | "change" | "payee" | "savedPayee"
 
 export interface BankAccountDialogResult {
     account: BankAccount
-    // Saved as the supplier's account (it was PUT before this returns).
+    // Saved as the supplier's or payee's account (before this returns).
     saved: boolean
+    // The saved payee, when a payee was saved.
+    payee?: SavedPayee
 }
 
 export interface BankAccountDialogProps {
@@ -43,6 +53,9 @@ export interface BankAccountDialogProps {
     onOpenChange: (open: boolean) => void
     mode: BankAccountDialogMode
     supplier: SupplierRef | null
+    // The saved payee ("savedPayee"), or the typed name to save ("payee").
+    payee: SavedPayeeRef | null
+    payeeName: string
     // The account to start from: the transfer's current one.
     current: BankAccount | null
     // The saved one, shown when changing.
@@ -81,6 +94,8 @@ function BankAccountDialogContent({
     onOpenChange,
     mode,
     supplier,
+    payee,
+    payeeName,
     current,
     saved,
     vmedisAccountHint,
@@ -93,23 +108,31 @@ function BankAccountDialogContent({
     // Account numbers are often written with spaces, dots or dashes.
     const [accountNumber, setAccountNumber] = useState(current?.accountNumber ?? "")
     const [accountName, setAccountName] = useState(current?.accountName ?? "")
-    const [scope, setScope] = useState<"one_time" | "permanent">("one_time")
+    // A new payee is saved unless the operator says otherwise; a saved
+    // account changes only when asked.
+    const [scope, setScope] = useState<"one_time" | "permanent">(mode === "payee" ? "permanent" : "one_time")
     const [errors, setErrors] = useState<FieldErrors>({})
     const [saving, setSaving] = useState(false)
     const [serverError, setServerError] = useState<string>()
 
-    const name = supplier?.name ?? "penerima"
-    const title = mode === "first" ? `Isi rekening ${name}` : mode === "change" ? `Ubah rekening ${name}` : "Rekening penerima"
+    const name = supplier?.name ?? payee?.name ?? (payeeName.trim() || "penerima")
+    const title =
+        mode === "first"
+            ? `Isi rekening ${name}`
+            : mode === "change" || mode === "savedPayee"
+                ? `Ubah rekening ${name}`
+                : `Rekening ${name}`
     const description =
         mode === "first"
             ? "Pertama kali membayar supplier ini. Rekening akan disimpan dan dipakai lagi berikutnya."
-            : mode === "change"
+            : mode === "change" || mode === "savedPayee"
                 ? saved
                     ? `Tersimpan: ${saved.bankName} · ${saved.accountNumber} · a.n. ${saved.accountName}`
                     : "Belum ada rekening tersimpan."
-                : "Untuk transfer manual ini saja; tidak disimpan."
+                : "Penerima ini bukan supplier di Vmedis."
 
-    const willSave = mode === "first" || (mode === "change" && scope === "permanent")
+    const hasScope = mode === "change" || mode === "payee" || mode === "savedPayee"
+    const willSave = mode === "first" || (hasScope && scope === "permanent")
 
     const submit = async (event: React.FormEvent) => {
         event.preventDefault()
@@ -127,21 +150,35 @@ function BankAccountDialogContent({
         const bankName = participants?.find((p) => p.bic === input.bankBIC)?.name ?? input.bankBIC
         const account: BankAccount = { ...input, bankName }
 
-        if (!willSave || !supplier) {
+        if (!willSave || (!supplier && mode !== "payee" && !payee)) {
             onDone({ account, saved: false })
             onOpenChange(false)
+            return
+        }
+
+        if (mode === "payee" && !payeeName.trim()) {
+            setServerError("Isi nama penerima dulu agar bisa disimpan.")
             return
         }
 
         setSaving(true)
         setServerError(undefined)
         try {
-            const res = await putSupplierBankAccount(supplier.vmedisId, input)
-            onDone({ account: res.bankAccount ?? account, saved: true })
-            toast.success(`Rekening ${supplier.name} disimpan`)
+            if (supplier) {
+                const res = await putSupplierBankAccount(supplier.vmedisId, input)
+                onDone({ account: res.bankAccount ?? account, saved: true })
+                toast.success(`Rekening ${supplier.name} disimpan`)
+            } else {
+                const res = payee
+                    ? await updatePayee(payee.id, { name: payee.name, bankAccount: input })
+                    : await createPayee({ name: payeeName.trim(), bankAccount: input })
+                await mutate(debtPaymentPayeesKey)
+                onDone({ account: res.bankAccount, saved: true, payee: res })
+                toast.success(payee ? `Rekening ${res.name} disimpan` : `${res.name} disimpan sebagai penerima`)
+            }
             onOpenChange(false)
         } catch (err) {
-            console.error("Failed to save supplier bank account:", err)
+            console.error("Failed to save the bank account:", err)
             if (err instanceof DebtPaymentApiError && err.problems.length > 0) {
                 setServerError(err.problems.map((p) => p.message).join(" "))
             } else if (err instanceof DebtPaymentApiError) {
@@ -172,7 +209,7 @@ function BankAccountDialogContent({
             </DialogHeader>
 
             <form id={formId} onSubmit={submit} className="flex flex-col gap-4">
-                {mode !== "payee" && vmedisAccountHint && (
+                {mode !== "payee" && mode !== "savedPayee" && vmedisAccountHint && (
                     <div className="flex flex-wrap items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm">
                         <span className="text-muted-foreground">No. rekening di Vmedis:</span>
                         <span className="font-mono">{vmedisAccountHint}</span>
@@ -225,7 +262,27 @@ function BankAccountDialogContent({
                     </p>
                 </div>
 
-                {mode === "change" && (
+                {mode === "payee" && (
+                    <fieldset className="flex flex-col gap-2">
+                        <legend className="mb-2 text-sm font-medium">Simpan penerima?</legend>
+                        <ScopeOption
+                            name={`${formId}-scope`}
+                            checked={scope === "permanent"}
+                            onSelect={() => setScope("permanent")}
+                            title="Simpan sebagai penerima tersimpan"
+                            hint={`“${payeeName.trim() || "Penerima"}” dan rekeningnya bisa dipilih lagi di transfer manual berikutnya.`}
+                        />
+                        <ScopeOption
+                            name={`${formId}-scope`}
+                            checked={scope === "one_time"}
+                            onSelect={() => setScope("one_time")}
+                            title="Hanya transfer ini"
+                            hint="Penerima tidak disimpan."
+                        />
+                    </fieldset>
+                )}
+
+                {(mode === "change" || mode === "savedPayee") && (
                     <fieldset className="flex flex-col gap-2">
                         <legend className="mb-2 text-sm font-medium">Berlaku untuk</legend>
                         <ScopeOption
@@ -240,7 +297,11 @@ function BankAccountDialogContent({
                             checked={scope === "permanent"}
                             onSelect={() => setScope("permanent")}
                             title="Simpan permanen"
-                            hint="Ganti rekening tersimpan; dipakai untuk pembayaran berikutnya. Perubahan dicatat."
+                            hint={
+                                mode === "change"
+                                    ? "Ganti rekening tersimpan; dipakai untuk pembayaran berikutnya. Perubahan dicatat."
+                                    : "Ganti rekening tersimpan; dipakai untuk transfer berikutnya."
+                            }
                         />
                     </fieldset>
                 )}
@@ -258,7 +319,7 @@ function BankAccountDialogContent({
                 </Button>
                 <Button type="submit" form={formId} disabled={saving}>
                     {saving && <Loader2 className="animate-spin" />}
-                    {willSave ? "Simpan rekening" : "Pakai rekening ini"}
+                    {willSave ? (mode === "payee" ? "Simpan penerima" : "Simpan rekening") : "Pakai rekening ini"}
                 </Button>
             </DialogFooter>
         </DialogContent>

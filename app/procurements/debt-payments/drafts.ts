@@ -25,6 +25,9 @@ export interface TransferDraft {
     // Nil for a manual transfer to a payee who is not a supplier, or one
     // whose payee is not picked yet.
     supplier: SupplierRef | null
+    // The saved payee of a manual transfer to a payee who is not a supplier,
+    // or nil for one typed for this transfer only.
+    payee: SavedPayeeRef | null
     payeeName: string
     invoices: Debt[]
     outstandingTotal: string
@@ -39,6 +42,11 @@ export interface TransferDraft {
     accountChanged: boolean
 }
 
+export interface SavedPayeeRef {
+    id: number
+    name: string
+}
+
 let nextKey = 0
 export function newKey(prefix: string): string {
     nextKey += 1
@@ -51,6 +59,7 @@ export function draftFromPreview(t: PreviewTransfer): TransferDraft {
         key: `supplier-${t.supplier.vmedisId}`,
         manual: false,
         supplier: t.supplier,
+        payee: null,
         payeeName: t.supplier.name,
         invoices: t.invoices,
         outstandingTotal: t.outstandingTotal,
@@ -70,6 +79,7 @@ export function emptyManualDraft(): TransferDraft {
         key: newKey("manual"),
         manual: true,
         supplier: null,
+        payee: null,
         payeeName: "",
         invoices: [],
         outstandingTotal: "0",
@@ -121,7 +131,7 @@ export interface DraftIssue {
 export function draftIssues(d: TransferDraft, remarkMaxLen: number): DraftIssue[] {
     const issues: DraftIssue[] = []
 
-    if (d.manual && !d.supplier && !d.payeeName.trim()) {
+    if (d.manual && !d.supplier && !d.payee && !d.payeeName.trim()) {
         issues.push({ field: "payee", message: "Pilih penerima." })
     }
 
@@ -160,10 +170,12 @@ export function toTransferInput(d: TransferDraft): TransferInput {
     if (d.supplier) input.supplierVmedisId = d.supplier.vmedisId
     if (d.manual) {
         input.manual = true
-        if (!d.supplier) input.payeeName = d.payeeName.trim()
+        if (d.payee) input.payeeId = d.payee.id
+        else if (!d.supplier) input.payeeName = d.payeeName.trim()
     }
 
-    // A saved account is looked up by the proxy; any other is sent.
+    // A saved account (the supplier's or saved payee's) is looked up by the
+    // proxy; any other is sent.
     if (d.account && d.accountSource !== "saved") {
         input.bankAccount = {
             bankBIC: d.account.bankBIC,

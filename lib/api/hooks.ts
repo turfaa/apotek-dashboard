@@ -7,6 +7,7 @@ import {
     getSupplierBankAccount,
     listFileCreators as listDebtPaymentFileCreators,
     listFiles as listDebtPaymentFiles,
+    listPayees as listDebtPaymentPayees,
 } from "@/lib/api/debt-payment"
 import { DrugsResponse, getDrugs } from "@/lib/api/drug"
 import {
@@ -681,6 +682,16 @@ export function useDebtPaymentBankParticipants() {
         revalidateOnFocus: false,
         revalidateIfStale: false,
         onError: (error) => console.error("Failed to load BI-FAST participants:", error),
+    })
+}
+
+// The saved payees of manual transfers. Saving one revalidates this key.
+export const debtPaymentPayeesKey = "debt-payments-payees"
+
+export function useDebtPaymentPayees() {
+    return useSWR(debtPaymentPayeesKey, () => listDebtPaymentPayees(), {
+        revalidateOnFocus: false,
+        onError: (error) => console.error("Failed to load saved payees:", error),
     })
 }
 
