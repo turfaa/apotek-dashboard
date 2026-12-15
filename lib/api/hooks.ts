@@ -8,6 +8,7 @@ import {
     listFileCreators as listDebtPaymentFileCreators,
     listFiles as listDebtPaymentFiles,
     listPayees as listDebtPaymentPayees,
+    getPayeeChanges as getDebtPaymentPayeeChanges,
 } from "@/lib/api/debt-payment"
 import { DrugsResponse, getDrugs } from "@/lib/api/drug"
 import {
@@ -692,6 +693,12 @@ export function useDebtPaymentPayees() {
     return useSWR(debtPaymentPayeesKey, () => listDebtPaymentPayees(), {
         revalidateOnFocus: false,
         onError: (error) => console.error("Failed to load saved payees:", error),
+    })
+}
+
+export function useDebtPaymentPayeeChanges(id: number | undefined) {
+    return useSWR(id !== undefined ? ["debt-payments-payee-changes", id] : null, ([, id]) => getDebtPaymentPayeeChanges(id), {
+        revalidateOnFocus: false,
     })
 }
 

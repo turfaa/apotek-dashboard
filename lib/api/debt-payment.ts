@@ -91,6 +91,20 @@ export interface SavedPayee {
     updatedByEmail: string
 }
 
+export interface PayeeState {
+    name: string
+    bankAccount: BankAccount
+}
+
+// A logged creation (old null), change, or deletion (new null) of a saved
+// payee.
+export interface PayeeChange {
+    changedAt: string
+    changedByEmail: string
+    old: PayeeState | null
+    new: PayeeState | null
+}
+
 export interface PayeeInput {
     name: string
     bankAccount: BankAccountInput
@@ -246,6 +260,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
         throw await toApiError(res)
     }
 
+    if (res.status === 204) return undefined as T
     return await res.json()
 }
 
@@ -279,6 +294,14 @@ export function createPayee(input: PayeeInput): Promise<SavedPayee> {
 
 export function updatePayee(id: number, input: PayeeInput): Promise<SavedPayee> {
     return request("PUT", `/payees/${id}`, input)
+}
+
+export function deletePayee(id: number): Promise<void> {
+    return request("DELETE", `/payees/${id}`)
+}
+
+export function getPayeeChanges(id: number): Promise<PayeeChange[]> {
+    return request("GET", `/payees/${id}/changes`)
 }
 
 export function listFiles(filters: FileFilters): Promise<FilesResponse> {

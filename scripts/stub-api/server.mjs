@@ -1030,6 +1030,36 @@ const debtPayees = [
     { id: 1, name: "Tukang Servis AC", bankBIC: "BMRIIDJA", accountNumber: "5555555555", accountName: "BUDI" },
 ]
 
+const payeeChanges = new Map([
+    [1, [{ changedAt: iso(new Date()), changedByEmail: "admin@example.com", old: null, new: payeeState(debtPayees[0]) }]],
+])
+
+function payeeState(p) {
+    const { bankAccount, name } = payeeView(p)
+    return { name, bankAccount }
+}
+
+function logPayeeChange(id, old, next) {
+    payeeChanges.set(id, [
+        { changedAt: iso(new Date()), changedByEmail: "admin@example.com", old, new: next },
+        ...(payeeChanges.get(id) ?? []),
+    ])
+}
+
+function deletePayee(m) {
+    const index = debtPayees.findIndex((p) => p.id === Number(m[1]))
+    if (index < 0) return raw(404, {}, { error: "penerima tersimpan tidak ditemukan" })
+    const [payee] = debtPayees.splice(index, 1)
+    logPayeeChange(payee.id, payeeState(payee), null)
+    return raw(204, {}, Buffer.alloc(0))
+}
+
+function getPayeeChanges(m) {
+    const changes = payeeChanges.get(Number(m[1]))
+    if (!changes) return raw(404, {}, { error: "penerima tersimpan tidak ditemukan" })
+    return changes
+}
+
 function payeeView(p) {
     const { bankBIC, accountNumber, accountName, ...rest } = p
     return {
@@ -1060,11 +1090,14 @@ function savePayee(m, body) {
     if (id) {
         const payee = debtPayees.find((p) => p.id === id)
         if (!payee) return raw(404, {}, { error: "penerima tersimpan tidak ditemukan" })
+        const old = payeeState(payee)
         Object.assign(payee, fields)
+        if (JSON.stringify(old) !== JSON.stringify(payeeState(payee))) logPayeeChange(id, old, payeeState(payee))
         return payeeView(payee)
     }
-    const payee = { id: Math.max(0, ...debtPayees.map((p) => p.id)) + 1, ...fields }
+    const payee = { id: Math.max(0, ...debtPayees.map((p) => p.id), ...payeeChanges.keys()) + 1, ...fields }
     debtPayees.push(payee)
+    logPayeeChange(payee.id, null, payeeState(payee))
     return raw(201, {}, payeeView(payee))
 }
 
@@ -1207,6 +1240,8 @@ const vmedis = [
     ["GET", /^\/v1\/debt-payments\/payees$/, () => debtPayees.map(payeeView)],
     ["POST", /^\/v1\/debt-payments\/payees$/, savePayee],
     ["PUT", /^\/v1\/debt-payments\/payees\/(\d+)$/, savePayee],
+    ["DELETE", /^\/v1\/debt-payments\/payees\/(\d+)$/, deletePayee],
+    ["GET", /^\/v1\/debt-payments\/payees\/(\d+)\/changes$/, getPayeeChanges],
     ["GET", /^\/v1\/debt-payments\/suppliers\/(\d+)\/bank-account$/, (m) => supplierAccountResponse(Number(m[1]))],
     ["PUT", /^\/v1\/debt-payments\/suppliers\/(\d+)\/bank-account$/, putSupplierAccount],
     ["GET", /^\/v1\/debt-payments\/files\/creators$/, () => [...new Set(debtFiles.map((f) => f.createdByEmail))]],

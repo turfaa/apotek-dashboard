@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react"
 import Link from "next/link"
-import { AlertTriangle, ArrowLeft, Loader2, Plus, Trash2 } from "lucide-react"
+import { AlertTriangle, ArrowLeft, Loader2, Plus, Trash2, Users } from "lucide-react"
 import { toast } from "sonner"
 import { SupplierCombobox } from "@/components/purchase-order-letter/supplier-combobox"
 import { RupiahInput } from "@/components/rupiah-input"
@@ -26,6 +26,7 @@ import { rupiah } from "@/lib/rupiah"
 import { useRupiahFormat } from "@/lib/rupiah-format-context"
 import { cn } from "@/lib/utils"
 import { BankAccountDialog, BankAccountDialogMode, BankAccountDialogResult } from "./bank-account-dialog"
+import { SavedPayeesDialog } from "./saved-payees-dialog"
 import {
     TransferDraft,
     draftIssues,
@@ -79,6 +80,7 @@ export function ReviewStep({
     const [error, setError] = useState<string>()
     const [dialog, setDialog] = useState<DialogState>()
     const { data: payees } = useDebtPaymentPayees()
+    const [payeesOpen, setPayeesOpen] = useState(false)
 
     const update = (key: string, change: Partial<TransferDraft>) => {
         setServerProblems([])
@@ -231,14 +233,33 @@ export function ReviewStep({
                 />
             ))}
 
-            <Button
-                variant="outline"
-                className="self-start"
-                onClick={() => setDrafts((ds) => [...ds, emptyManualDraft()])}
-                disabled={downloading}
-            >
-                <Plus /> Tambah transfer manual
-            </Button>
+            <div className="flex flex-wrap gap-2">
+                <Button
+                    variant="outline"
+                    onClick={() => setDrafts((ds) => [...ds, emptyManualDraft()])}
+                    disabled={downloading}
+                >
+                    <Plus /> Tambah transfer manual
+                </Button>
+                <Button variant="ghost" onClick={() => setPayeesOpen(true)} disabled={downloading}>
+                    <Users /> Kelola penerima tersimpan
+                </Button>
+            </div>
+
+            <SavedPayeesDialog
+                open={payeesOpen}
+                onOpenChange={setPayeesOpen}
+                onDeleted={(payee) =>
+                    // Its transfers keep the name and account, for this file only.
+                    setDrafts((ds) =>
+                        ds.map((d) =>
+                            d.payee?.id === payee.id
+                                ? { ...d, payee: null, payeeName: payee.name, accountSource: d.account ? "manual" : "none" }
+                                : d,
+                        ),
+                    )
+                }
+            />
 
             {(error || serverProblems.some((p) => p.index < 0)) && (
                 <Alert variant="destructive">
@@ -568,8 +589,9 @@ function PayeePicker({
     )
     const [loading, setLoading] = useState(false)
 
-    // A payee saved from the account dialog shows as saved.
-    const kind: PayeeKind = d.payee ? "saved" : d.supplier ? "supplier" : chosenKind
+    // A payee saved from the account dialog shows as saved, and a typed name
+    // (or that of a payee deleted meanwhile) as new.
+    const kind: PayeeKind = d.payee ? "saved" : d.supplier ? "supplier" : d.payeeName ? "new" : chosenKind
 
     const suppliers = (data?.suppliers ?? []).map(({ vmedisId, name }) => ({ vmedisId, name }))
     // The combobox keys options by vmedisId; here it is the payee's ID.
