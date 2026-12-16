@@ -18,7 +18,8 @@ export interface PageHeaderProps {
 }
 
 // The one page header (FR-8): title, short description, and actions on the
-// right. In printouts only the title, description and children remain.
+// right. In printouts only the title and children (e.g. the chosen dates)
+// remain: the description is for the screen.
 export function PageHeader({
     title,
     description,
@@ -45,7 +46,9 @@ export function PageHeader({
                         {title}
                     </h1>
                     {description && (
-                        <p className="text-muted-foreground">{description}</p>
+                        <p className="text-muted-foreground print:hidden">
+                            {description}
+                        </p>
                     )}
                 </div>
                 {(actions || print) && (
