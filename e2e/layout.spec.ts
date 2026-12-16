@@ -128,7 +128,7 @@ test("printing hides the frame and keeps the page", async ({ context, page, base
     await page.goto("/shifts")
     await page.emulateMedia({ media: "print" })
     await expect(page.getByRole("complementary", { name: "Menu utama" })).toBeHidden()
-    await expect(page.getByRole("button", { name: "Cetak" })).toBeHidden()
+    await expect(page.getByRole("button", { name: "Cetak", exact: true })).toBeHidden()
     await expect(page.getByRole("heading", { name: "Laporan Shift" })).toBeVisible()
     await expect(page.getByText("Shift kasir dari Vmedis pada rentang tanggal yang dipilih.")).toBeHidden()
 })
