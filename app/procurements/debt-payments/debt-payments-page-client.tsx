@@ -103,7 +103,7 @@ export function DebtPaymentsPageClient(): React.ReactElement {
     }
 
     return (
-        <div className="flex flex-col gap-5 pb-28">
+        <div className="flex flex-col gap-5">
             <div className="flex flex-wrap items-end justify-between gap-3">
                 <p className="text-sm text-muted-foreground">
                     Pilih faktur yang akan dibayar. Data hutang diambil langsung dari Vmedis setiap kali halaman dibuka.
@@ -367,7 +367,7 @@ function SelectionBar({
     const total = fromCents(chosen.reduce((s, d) => s + toCents(d.outstanding), 0))
 
     return (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 px-4 py-3 backdrop-blur md:px-10">
+        <div className="sticky bottom-0 z-20 -mx-4 border-t bg-background/95 px-4 py-3 backdrop-blur md:-mx-10 md:px-10">
             <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2">
                 {chosen.length > 0 ? (
                     <>

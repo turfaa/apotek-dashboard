@@ -172,7 +172,7 @@ export function ReviewStep({
     }
 
     return (
-        <div className="flex flex-col gap-5 pb-28">
+        <div className="flex flex-col gap-5">
             <div>
                 <Button variant="link" className="h-auto p-0 text-muted-foreground" onClick={onBack} disabled={downloading}>
                     <ArrowLeft className="h-4 w-4" /> Kembali ke daftar faktur
@@ -276,7 +276,7 @@ export function ReviewStep({
                 </Alert>
             )}
 
-            <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 px-4 py-3 backdrop-blur md:px-10">
+            <div className="sticky bottom-0 z-20 -mx-4 border-t bg-background/95 px-4 py-3 backdrop-blur md:-mx-10 md:px-10">
                 <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2">
                     <div className="text-sm">
                         <strong>{drafts.length} transfer</strong> · {invoiceCount} faktur

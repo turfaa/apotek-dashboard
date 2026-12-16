@@ -259,7 +259,8 @@ export function AttendanceTable({
                          * employee-name header can stay pinned to the top while
                          * scrolling through the dates.
                          */}
-                    <Table containerClassName="max-h-[calc(100dvh-4rem)]">
+                    {/* --shell-top: the phone menu bar above the page, if any. */}
+                    <Table containerClassName="max-h-[calc(100dvh-var(--shell-top,0px))]">
                         <TableHeader>
                             <TableRow className="bg-muted hover:bg-muted">
                                 <TableHead className="w-32 sticky top-0 left-0 bg-muted z-30 shadow-[inset_0_-1px_0_hsl(var(--border))]">
