@@ -25,7 +25,16 @@ import {
     PopoverClose,
 } from "@/components/ui/popover"
 
-export function MonthPicker(props: MonthCalProps): React.ReactElement {
+export interface MonthPickerProps extends MonthCalProps {
+    // The month shown when the URL has none. Salary pages work on the month
+    // that just ended; Kehadiran on the current one.
+    defaultTo?: "previous" | "current"
+}
+
+export function MonthPicker({
+    defaultTo = "previous",
+    ...props
+}: MonthPickerProps): React.ReactElement {
     const [isPending, startTransition] = useTransition()
     const { push } = useRouter()
     const pathname: string = usePathname()
@@ -33,10 +42,12 @@ export function MonthPicker(props: MonthCalProps): React.ReactElement {
     const searchParams: ReadonlyURLSearchParams = useSearchParams()
 
     const monthFromParams = searchParams.get("month")
-    // Default to previous month if no month parameter
     const [defaultMonth] = useState(() => {
         const date = new Date()
-        date.setMonth(date.getMonth() - 1)
+        date.setDate(1)
+        if (defaultTo === "previous") {
+            date.setMonth(date.getMonth() - 1)
+        }
         return date
     })
     const selectedMonth = monthFromParams

@@ -20,7 +20,9 @@ import {
     AttendancesAtDate,
     upsertAttendance,
     EmployeeAttendanceSummary,
+    PayableType,
 } from "@/lib/api/attendance"
+import { Button } from "@/components/ui/button"
 import { getAttendances } from "@/lib/api/attendance"
 import { Employee } from "@/lib/api/employee"
 import { cn } from "@/lib/utils"
@@ -71,6 +73,9 @@ export function AttendanceTable({
     const [selectedCell, setSelectedCell] = useState<AttendanceCellData | null>(
         null,
     )
+    // Bumped by Coba lagi to load the month again.
+    const [attempt, setAttempt] = useState(0)
+    const todayDate = format(today, "yyyy-MM-dd")
 
     // Memoize filtered employees to prevent unnecessary re-filtering
     const filteredEmployees = useMemo(() => {
@@ -99,7 +104,7 @@ export function AttendanceTable({
         }
 
         loadData()
-    }, [currentMonth, session]) // Depend on currentMonth and session
+    }, [currentMonth, session, attempt])
 
     // Generate dates for the current month
     const monthDates = useMemo(() => {
@@ -216,26 +221,25 @@ export function AttendanceTable({
 
     if (isLoading) {
         return (
-            <div className="text-center py-8">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto"></div>
-                <p className="mt-2 text-muted-foreground">
-                    Loading kehadiran...
-                </p>
-            </div>
+            <p className="py-8 text-center text-muted-foreground" aria-busy="true">
+                Sedang memuat kehadiran...
+            </p>
         )
     }
 
     if (error) {
         return (
-            <div className="text-center py-8">
-                <div className="text-red-500 mb-2">⚠️</div>
-                <p className="text-red-600 font-medium">{error}</p>
-                <button
-                    onClick={() => window.location.reload()}
-                    className="mt-4 px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 transition-colors"
+            <div
+                role="alert"
+                className="flex flex-col items-start gap-3 rounded-2xl border p-6"
+            >
+                <p className="font-semibold">{error}</p>
+                <Button
+                    variant="outline"
+                    onClick={() => setAttempt((n) => n + 1)}
                 >
-                    Coba Lagi
-                </button>
+                    Coba lagi
+                </Button>
             </div>
         )
     }
@@ -260,7 +264,8 @@ export function AttendanceTable({
                          * scrolling through the dates.
                          */}
                     {/* --shell-top: the phone menu bar above the page, if any. */}
-                    <Table containerClassName="max-h-[calc(100dvh-var(--shell-top,0px))]">
+                    {/* Short enough that the totals row shows without scrolling the page. */}
+                    <Table containerClassName="max-h-[max(20rem,calc(100dvh-var(--shell-top,0px)-16rem))] print:max-h-none">
                         <TableHeader>
                             <TableRow className="bg-muted hover:bg-muted">
                                 <TableHead className="w-32 sticky top-0 left-0 bg-muted z-30 shadow-[inset_0_-1px_0_hsl(var(--border))]">
@@ -278,12 +283,34 @@ export function AttendanceTable({
                         </TableHeader>
                         <TableBody>
                             {monthDates.map((date: string) => (
-                                <TableRow key={date}>
-                                    <TableCell className="font-medium sticky left-0 bg-background z-10">
+                                <TableRow
+                                    key={date}
+                                    className={cn(
+                                        date === todayDate && "bg-sidebar",
+                                    )}
+                                >
+                                    <TableCell
+                                        aria-current={
+                                            date === todayDate
+                                                ? "date"
+                                                : undefined
+                                        }
+                                        className={cn(
+                                            "font-medium whitespace-nowrap sticky left-0 z-10",
+                                            date === todayDate
+                                                ? "bg-sidebar shadow-[inset_3px_0_0_hsl(var(--primary))]"
+                                                : "bg-background",
+                                        )}
+                                    >
                                         {format(
                                             parseISO(date),
-                                            "dd MMM yyyy",
+                                            "EEE, dd MMM yyyy",
                                             { locale: id },
+                                        )}
+                                        {date === todayDate && (
+                                            <span className="ml-2 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
+                                                Hari ini
+                                            </span>
                                         )}
                                     </TableCell>
                                     {filteredEmployees.map((employee) => {
@@ -334,7 +361,16 @@ export function AttendanceTable({
                                                     <TooltipTrigger asChild>
                                                         <div className="w-full h-full">
                                                             {attendance ? (
-                                                                <div className="space-y-1">
+                                                                <div
+                                                                    className={cn(
+                                                                        "space-y-1 rounded-md px-1 py-0.5",
+                                                                        payableTypeStyle(
+                                                                            attendance
+                                                                                .type
+                                                                                .payableType,
+                                                                        ),
+                                                                    )}
+                                                                >
                                                                     <div className="text-sm font-medium">
                                                                         {
                                                                             attendance
@@ -399,9 +435,10 @@ export function AttendanceTable({
                                 </TableRow>
                             ))}
                         </TableBody>
-                        <TableFooter>
-                            <TableRow className="bg-muted/30">
-                                <TableCell className="font-medium sticky left-0 bg-muted/30 z-10">
+                        {/* Pinned to the bottom, so the totals stay in view while scrolling. */}
+                        <TableFooter className="sticky bottom-0 z-20 bg-muted shadow-[inset_0_1px_0_hsl(var(--border))]">
+                            <TableRow className="bg-muted hover:bg-muted">
+                                <TableCell className="font-medium sticky left-0 bg-muted z-30">
                                     Ringkasan Bulanan
                                 </TableCell>
                                 {filteredEmployees.map((employee) => {
@@ -462,7 +499,7 @@ export function AttendanceTable({
                                                                     key={
                                                                         benefit
                                                                     }
-                                                                    className="text-xs text-blue-600"
+                                                                    className="text-xs text-link"
                                                                 >
                                                                     {count}{" "}
                                                                     {
@@ -475,7 +512,7 @@ export function AttendanceTable({
                                                 )}
                                                 {summary.overtimeHours >
                                                         0 && (
-                                                    <div className="text-xs text-orange-600">
+                                                    <div className="text-xs font-medium">
                                                         +
                                                         {
                                                             summary.overtimeHours
@@ -504,4 +541,17 @@ export function AttendanceTable({
             )}
         </div>
     )
+}
+
+// Leave and days off are told apart by how they are paid, not by their name:
+// attendance types are set by the admin.
+function payableTypeStyle(payableType: PayableType): string {
+    switch (payableType) {
+        case PayableType.Benefit:
+            return "bg-link/10 text-link"
+        case PayableType.None:
+            return "bg-muted text-muted-foreground"
+        default:
+            return ""
+    }
 }

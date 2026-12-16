@@ -27,30 +27,13 @@ export default function AttendancesPage(): React.ReactElement {
                 title="Kehadiran"
                 description="Kelola kehadiran karyawan di sini."
             >
-                <MonthPicker />
+                <MonthPicker defaultTo="current" />
             </PageHeader>
 
-            <div className="mb-4 p-4 bg-muted/30 rounded-lg">
-                <h3 className="font-medium mb-2">Petunjuk Penggunaan:</h3>
-                <ul className="text-sm text-muted-foreground space-y-1">
-                    <li>
-                        • Klik pada sel yang dapat diedit (bulan ini, bulan
-                        lalu, atau bulan depan) untuk mengubah kehadiran
-                    </li>
-                    <li>
-                        • Sel yang tidak dapat diedit akan terlihat redup dan
-                        tidak dapat diklik
-                    </li>
-                    <li>
-                        • Baris total di bawah menunjukkan jumlah hari kerja dan
-                        total jam lembur per karyawan
-                    </li>
-                    <li>
-                        • Gunakan pemilih bulan di atas untuk beralih antar
-                        bulan
-                    </li>
-                </ul>
-            </div>
+            <p className="mb-4 text-sm text-muted-foreground print:hidden">
+                Klik sel bulan lalu, bulan ini, atau bulan depan untuk mengubah
+                kehadiran. Baris terakhir berisi total tiap karyawan.
+            </p>
 
             <AttendanceTable
                 session={use(sessionPromise)}
