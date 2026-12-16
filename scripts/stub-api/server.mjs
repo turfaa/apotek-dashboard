@@ -343,24 +343,36 @@ const hourlySales = [
     [10, 680000, 14],
     [11, 530000, 11],
     [12, 390000, 8],
-    [13, 450000, 10],
+    // The same as the hour before, so the chart must still show both.
+    [13, 390000, 8],
     [14, 560000, 12],
     [15, 720000, 15],
     [16, 640000, 13],
     [17, 470000, 10],
 ]
 
-const salesStatistics = () => {
+// Like the backend: history is cumulative within each day, pulled hourly, and
+// dailyHistory has one entry per day with the day's totals. Days differ a
+// little so a multi-day chart isn't flat.
+const salesStatistics = (_m, _b, q) => {
+    const from = q.get("from") ?? ymd(now)
+    const to = q.get("to") ?? from
     const history = []
-    let totalSales = 0
-    let numberOfSales = 0
-    for (const [hour, sales, count] of hourlySales) {
-        totalSales += sales
-        numberOfSales += count
-        const pulledAt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour)
-        history.push({ pulledAt: iso(pulledAt), totalSales, numberOfSales })
+    const dailyHistory = []
+    const day = new Date(`${from}T00:00:00`)
+    for (let i = 0; ymd(day) <= to && i < 62; i++, day.setDate(day.getDate() + 1)) {
+        const factor = 1 + (i % 3) / 10
+        let totalSales = 0
+        let numberOfSales = 0
+        for (const [hour, sales, count] of hourlySales) {
+            totalSales += Math.round(sales * factor)
+            numberOfSales += Math.round(count * factor)
+            const pulledAt = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour)
+            history.push({ pulledAt: iso(pulledAt), totalSales, numberOfSales })
+        }
+        dailyHistory.push(history[history.length - 1])
     }
-    return { history, dailyHistory: history }
+    return { history, dailyHistory }
 }
 
 const stockChange = { batchCode: "B001", initialQuantity: 10, realQuantity: 9 }

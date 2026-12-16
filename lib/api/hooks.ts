@@ -104,6 +104,7 @@ export interface SalesStatisticsHook {
     data?: SalesStatisticsResponse
     isLoading: boolean
     error?: Error
+    retry: () => void
 }
 
 export function useSalesStatistics(): SalesStatisticsHook {
@@ -111,7 +112,7 @@ export function useSalesStatistics(): SalesStatisticsHook {
     const from = searchParams.get("from") ?? undefined
     const until = searchParams.get("until") ?? undefined
 
-    const { data, error, isLoading } = useSWR(
+    const { data, error, isLoading, mutate } = useSWR(
         `/sales/statistics?${buildDateRangeQueryParams(from, until)}`,
         () => getSalesStatistics(from, until),
         { refreshInterval: 10 * 1000 },
@@ -121,6 +122,7 @@ export function useSalesStatistics(): SalesStatisticsHook {
         data,
         isLoading,
         error,
+        retry: () => void mutate(),
     }
 }
 
