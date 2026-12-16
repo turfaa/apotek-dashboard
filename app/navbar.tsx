@@ -152,9 +152,9 @@ export function InnerNavbar({
                                                     key={page.href}
                                                     asChild
                                                 >
-                                                    <a href={page.href}>
+                                                    <Link href={page.href}>
                                                         {page.name}
-                                                    </a>
+                                                    </Link>
                                                 </DropdownMenuItem>
                                             ))}
                                         </DropdownMenuContent>

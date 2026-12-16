@@ -12,6 +12,7 @@ import { useSalary, useSalarySnapshots } from "@/lib/api/hooks"
 import { format } from "date-fns"
 import { id } from "date-fns/locale"
 import { Session } from "next-auth"
+import Link from "next/link"
 import { Card, CardContent } from "@/components/ui/card"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { SalaryCard } from "../components/salary-card"
@@ -187,14 +188,14 @@ export function SalaryPageClient({
                                 size="sm"
                                 asChild
                             >
-                                <a
+                                <Link
                                     href={`/salary/snapshots/${existingSnapshot.id}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                 >
                                     <ExternalLink className="h-4 w-4 mr-2" />
                                     Lihat Snapshot
-                                </a>
+                                </Link>
                             </Button>
                             <Button
                                 variant="destructive"

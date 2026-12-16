@@ -1,0 +1,70 @@
+# Builds the frozen old design served at auliafarma.co.id/v1.
+#
+# Deliberately separate from publish-image.yml: trigger-deployment.yml runs
+# after every run of "Create and publish a Docker image" and would deploy this
+# image as the main dashboard, and that workflow also tags images as latest.
+# This one has another name, runs only on the old-design branch, and never
+# tags latest. Deploy it by setting image.dashboardV1.tag in the deployments
+# repo (charts/apps/vmedis/values.yaml) to the legacy-v1-<sha> tag.
+name: Publish legacy v1 image
+
+on:
+  push:
+    branches: ["old-design"]
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  build-and-push-image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Log in to the Container registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata (tags, labels) for Docker
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          flavor: |
+            latest=false
+          tags: |
+            type=raw,value=legacy-v1
+            type=sha,prefix=legacy-v1-,format=short
+
+      - name: Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Set up Docker Buildx
+        id: buildx
+        uses: docker/setup-buildx-action@v4
+        with:
+          buildkitd-config-inline: |
+            [dns]
+              nameservers = ["100.100.100.100"]
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
