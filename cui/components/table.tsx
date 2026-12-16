@@ -95,6 +95,24 @@ function Cards({
         return <div className="rounded-lg border">{empty}</div>
     }
 
+    // A record's details: label and value per row, no header.
+    if (header.length === 0 && width === 2) {
+        return (
+            <dl className="flex flex-col divide-y rounded-lg border text-sm">
+                {table.rows.map((row) => (
+                    <div key={row.id} className="flex flex-col gap-0.5 px-3 py-2">
+                        <dt className="text-muted-foreground">
+                            {row.columns[0]}
+                        </dt>
+                        <dd className="min-w-0 break-words">
+                            {row.columns[1] || "-"}
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+        )
+    }
+
     // The footer's first filled cell is its label ("Total"); the others are
     // totals, named by their column.
     const filled = (cell: React.ReactNode) =>
