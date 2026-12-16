@@ -14,12 +14,18 @@ import { useEffect } from "react"
 //    Suspense boundary of the page;
 // 2. then until React has swapped the streamed content in for the loading
 //    fallbacks: until then it sits in hidden `S:` segments (React throttles
-//    these reveals, so they can land after the load event).
+//    these reveals, so they can land after the load event);
+// 3. and until client components that load in the browser (e.g. Buat
+//    Pesanan's table, read from localStorage) no longer show a loading
+//    indicator marked aria-busy="true".
 // Printing goes ahead after MAX_WAIT_MS regardless, so it never hangs.
 const MAX_WAIT_MS = 5000
 
-function streamedContentPending(): boolean {
-    return document.querySelector('div[hidden][id^="S:"]') !== null
+function contentPending(): boolean {
+    return (
+        document.querySelector('div[hidden][id^="S:"]') !== null ||
+        document.querySelector('main [aria-busy="true"]') !== null
+    )
 }
 
 export default function PrintTrigger({ role }: { role?: Role }): null {
@@ -35,7 +41,7 @@ export default function PrintTrigger({ role }: { role?: Role }): null {
         let start = 0
         const waitForContent = (now: number) => {
             start ||= now
-            if (streamedContentPending() && now - start < MAX_WAIT_MS) {
+            if (contentPending() && now - start < MAX_WAIT_MS) {
                 frame = requestAnimationFrame(waitForContent)
                 return
             }
