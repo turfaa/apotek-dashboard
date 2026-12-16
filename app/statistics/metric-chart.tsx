@@ -54,7 +54,16 @@ export default function MetricChart(
     return (
         <Card className="p-6">
             <Line
-                data={{ datasets: [{ data }] }}
+                data={{
+                    datasets: [
+                        {
+                            data,
+                            // The logo blue (--chart-1).
+                            borderColor: "#2C5A9E",
+                            backgroundColor: "#2C5A9E",
+                        },
+                    ],
+                }}
                 options={{
                     responsive: true,
                     maintainAspectRatio: false,

@@ -2,33 +2,56 @@
 
 @config "../tailwind.config.js";
 
+/* Sidebar collapsed to icons: either chosen (data-sidebar="collapsed"), or a
+   first visit without a saved choice (data-sidebar="auto") on a window
+   768-1023px wide. CSS decides the auto case, so the server's first paint is
+   already right (FR-6, FR-10). Below 768px the sidebar is a drawer. */
+@custom-variant rail {
+    &:where([data-sidebar="collapsed"] *) {
+        @slot;
+    }
+    @media (width >= 48rem) and (width < 64rem) {
+        &:where([data-sidebar="auto"] *) {
+            @slot;
+        }
+    }
+}
+
 @layer base {
+    /* Colours from the logo (dashboard redesign, FR-12): indigo #2B1B5E as
+       the main colour, blue #2C5A9E for links, focus and charts, lime
+       #A4D20E as a small accent only (never text or chart marks: too faint
+       on white), red only for problems and deletion. Text is #1C1640. */
     :root {
         --background: 0 0% 100%;
-        --foreground: 240 10% 3.9%;
+        --foreground: 249 48.8% 16.9%;
         --card: 0 0% 100%;
-        --card-foreground: 240 10% 3.9%;
+        --card-foreground: 249 48.8% 16.9%;
         --popover: 0 0% 100%;
-        --popover-foreground: 240 10% 3.9%;
-        --primary: 240 5.9% 10%;
-        --primary-foreground: 0 0% 98%;
-        --secondary: 240 4.8% 95.9%;
-        --secondary-foreground: 240 5.9% 10%;
-        --muted: 240 4.8% 95.9%;
-        --muted-foreground: 240 3.8% 46.1%;
-        --accent: 240 4.8% 95.9%;
-        --accent-foreground: 240 5.9% 10%;
-        --destructive: 0 84.2% 60.2%;
-        --destructive-foreground: 0 0% 98%;
-        --border: 240 5.9% 90%;
-        --input: 240 5.9% 90%;
-        --ring: 240 5.9% 10%;
+        --popover-foreground: 249 48.8% 16.9%;
+        --primary: 254 55.4% 23.7%;
+        --primary-foreground: 0 0% 100%;
+        --secondary: 222 50% 96.1%;
+        --secondary-foreground: 249 48.8% 16.9%;
+        --muted: 222 50% 96.1%;
+        --muted-foreground: 228 14.7% 41.4%;
+        --accent: 222 50% 93%;
+        --accent-foreground: 249 48.8% 16.9%;
+        --destructive: 11 71.6% 37.3%;
+        --destructive-foreground: 0 0% 100%;
+        --border: 221 29.6% 89.4%;
+        --input: 221 29.6% 82%;
+        --ring: 216 56.4% 39.6%;
         --radius: 0.5rem;
-        --chart-1: 12 76% 61%;
-        --chart-2: 173 58% 39%;
-        --chart-3: 197 37% 24%;
-        --chart-4: 43 74% 66%;
-        --chart-5: 27 87% 67%;
+        --chart-1: 216 56.4% 39.6%;
+        --chart-2: 139 59.7% 26.3%;
+        --chart-3: 254 55.4% 23.7%;
+        --chart-4: 215 61.1% 64.7%;
+        --chart-5: 228 14.7% 41.4%;
+        --link: 216 56.4% 39.6%;
+        --highlight: 74 87.5% 43.9%;
+        --sidebar: 222 50% 96.1%;
+        --sidebar-border: 221 29.6% 89.4%;
     }
 
     .dark {
