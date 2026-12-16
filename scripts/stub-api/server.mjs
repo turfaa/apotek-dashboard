@@ -77,14 +77,30 @@ const drugsV1 = [
     },
 ]
 
-const drugsV2 = drugsV1.map((d) => ({
-    vmedisCode: d.vmedisCode,
-    name: d.name,
-    sections: [
-        { title: "Harga", rows: d.units.map((u) => `${u.unit}: Rp ${u.priceOne}`) },
-        { title: "Stok", rows: d.stocks },
-    ],
-}))
+// Stub users: the role is the email's local part (admin@, staff@,
+// reseller@); any other email is a guest, like a new account on the real
+// backend. Mint test sessions with these emails.
+const roleOfEmail = (email) => {
+    const local = String(email ?? "").split("@")[0]
+    return ["admin", "staff", "reseller"].includes(local) ? local : "guest"
+}
+
+const unitPrices = (d, key) => d.units.map((u) =>
+    `${rupiah(u[key])} / ${u.unit}` + (u.parentUnit ? ` (${u.conversionToParentUnit} ${u.parentUnit})` : ""))
+
+// Like drug/handler_v2.go: the backend decides which sections each role gets.
+const drugsV2 = (role) => drugsV1.map((d) => {
+    const staff = role === "admin" || role === "staff"
+    const sections = [{ title: "Harga Normal", rows: unitPrices(d, "priceOne") }]
+    if (staff || role === "reseller") sections.push({ title: "Harga Diskon", rows: unitPrices(d, "priceTwo") })
+    if (staff) sections.push({ title: "Harga Resep", rows: unitPrices(d, "priceThree") })
+    sections.push({ title: "Sisa Stok", rows: d.stocks.length ? [d.stocks.join(" ")] : ["Stok habis"] })
+    if (staff) {
+        sections.push({ title: "Stok Minimum", rows: [d.minimumStock] })
+        sections.push({ title: "Kode Obat Vmedis", rows: [d.vmedisCode] })
+    }
+    return { vmedisCode: d.vmedisCode, name: d.name, sections }
+})
 
 const employees = [
     { id: 1, name: "Andi", shiftFee: "75000", showInAttendances: true, isActive: true },
@@ -1215,9 +1231,13 @@ function downloadDebtFile(m) {
 // ---------------------------------------------------------------------------
 
 const vmedis = [
-    ["POST", /^\/v1\/users\/login$/, (_m, body) => ({ email: body?.email ?? "admin@example.com", role: "admin" })],
+    ["POST", /^\/v1\/users\/login$/, (_m, body) => {
+        // No email (a bare curl) stays admin, as before.
+        const email = body?.email ?? "admin@example.com"
+        return { email, role: body?.email ? roleOfEmail(email) : "admin" }
+    }],
     ["GET", /^\/v1\/drugs$/, () => ({ drugs: drugsV1 })],
-    ["GET", /^\/v2\/drugs$/, () => ({ drugs: drugsV2 })],
+    ["GET", /^\/v2\/drugs$/, (_m, _b, _q, headers) => ({ drugs: drugsV2(roleOfEmail(headers["x-email"])) })],
     ["GET", /^\/v1\/drugs\/to-stock-opname\/?$/, () => ({ drugs: drugsV1 })],
     ["GET", /^\/v1\/sales\/statistics$/, salesStatistics],
     ["GET", /^\/v1\/sales\/drugs$/, () => ({ drugs: drugsV1.map((drug, i) => ({ drug, occurrences: 3 + i, totalAmount: 50000 * (i + 1) })) })],
@@ -1363,7 +1383,7 @@ const server = createServer(async (req, res) => {
         for (const [method, pattern, handler] of routes) {
             const m = path.match(pattern)
             if (m && method === req.method) {
-                const result = handler(m, body, url.searchParams)
+                const result = handler(m, body, url.searchParams, req.headers)
                 console.log(`${result?.[RAW]?.status ?? 200} ${req.method} ${url.pathname}${url.search}`)
                 if (result?.[RAW]) {
                     const { status, headers, body: rawBody } = result[RAW]

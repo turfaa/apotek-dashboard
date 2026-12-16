@@ -81,6 +81,11 @@ Signing in still needs Google OAuth. For local testing, mint an admin session co
 (`authjs.session-token`) with `encode()` from `next-auth/jwt`, using `AUTH_SECRET`
 and `salt: "authjs.session-token"`, with `role: "admin"` in the token.
 
+The stub decides roles from the email's local part, like the real backend
+decides them per user: `admin@…`, `staff@…` and `reseller@…` get those roles,
+any other email is a guest. Sign-in and `GET /v2/drugs` (which sections each
+role sees) follow it, so put the matching email in minted sessions.
+
 ## Architecture Overview
 
 This is a Next.js 16 dashboard application (apotek-dashboard) for pharmacy management with HR features, built using:
