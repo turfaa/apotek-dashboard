@@ -327,6 +327,17 @@ const rejectedDrugs = [1, 2].map((id) => ({
     createdBy: "staff@example.com",
 }))
 
+// As rejecteddrug/handler.go sends them: labels, not codes.
+const resolutionLabels = {
+    UNRESOLVED: "Belum Diselesaikan",
+    ORDERED: "Sudah Dipesan",
+    STOCKED: "Sudah Distok",
+    SUBSTITUTED: "Diganti Obat Lain",
+    WILL_NOT_STOCK: "Tidak Akan Distok",
+}
+const stubDateTime = (s) =>
+    new Date(s).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+
 const rejectedDrugForm = (d) => ({
     title: d ? "Ubah obat ditolak" : "Tambah obat ditolak",
     fields: [{ id: "drugName", label: "Nama obat", type: "TEXT", value: d?.drugName, required: true }],
@@ -1348,12 +1359,20 @@ const vmedis = [
     ["GET", /^\/v2\/shifts\/dump\/status$/, () => ({ status: "IDLE" })],
     ["GET", /^\/v2\/vmedis\/tokens$/, () => table(["ID", "Token", "Status", "Versi"], [["1", "abc…", "ACTIVE", "V1"]])],
     ["GET", /^\/v2\/vmedis\/tokens\/refresh\/status$/, () => ({ status: "IDLE" })],
-    ["GET", /^\/v2\/rejected-drugs$/, () => table(["Obat", "Status", "Dibuat oleh"], rejectedDrugs.map((d) => [d.drugName, d.resolution, d.createdBy]))],
-    ["GET", /^\/v2\/rejected-drugs\/resolutions$/, () => ({ options: [{ value: "UNRESOLVED", label: "Belum ditangani" }, { value: "ORDERED", label: "Sudah dipesan" }] })],
+    ["GET", /^\/v2\/rejected-drugs$/, () => table(["Nama Obat", "Status", "Catatan", "Waktu Dicatat"], rejectedDrugs.map((d) => [d.drugName, resolutionLabels[d.resolution], d.resolutionNotes, stubDateTime(d.createdAt)]))],
+    ["GET", /^\/v2\/rejected-drugs\/resolutions$/, () => ({ options: Object.entries(resolutionLabels).map(([value, label]) => ({ value, label })) })],
     ["GET", /^\/v2\/rejected-drugs\/form$/, () => rejectedDrugForm()],
     ["GET", /^\/v2\/rejected-drugs\/(\d+)$/, (m) => {
         const d = rejectedDrugs.find((d) => d.id === Number(m[1])) ?? rejectedDrugs[0]
-        return table(undefined, [["Nama obat", d.drugName], ["Resolusi", d.resolution], ["Dibuat oleh", d.createdBy], ["Dibuat pada", d.createdAt]])
+        return table(undefined, [
+            ["Nama Obat", d.drugName],
+            ["Status", resolutionLabels[d.resolution]],
+            ["Catatan", d.resolutionNotes],
+            ["Dicatat Oleh", d.createdBy],
+            ["Waktu Dicatat", stubDateTime(d.createdAt)],
+            ["Diselesaikan Oleh", "-"],
+            ["Waktu Diselesaikan", "-"],
+        ])
     }],
     ["GET", /^\/v2\/rejected-drugs\/(\d+)\/form$/, (m) => rejectedDrugForm(rejectedDrugs.find((d) => d.id === Number(m[1])))],
 ]
