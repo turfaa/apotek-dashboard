@@ -17,7 +17,12 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { debtPaymentPayeesKey, useDebtPaymentBankParticipants } from "@/lib/api/hooks"
+import {
+    debtPaymentPayeesKey,
+    supplierBankAccountKey,
+    supplierBankAccountsKey,
+    useDebtPaymentBankParticipants,
+} from "@/lib/api/hooks"
 import {
     BankAccount,
     BankAccountInput,
@@ -29,6 +34,7 @@ import {
     updatePayee,
 } from "@/lib/api/debt-payment"
 import { cn } from "@/lib/utils"
+import { SupplierBankAccountHistory } from "./bank-account-history"
 import { SavedPayeeRef } from "./drafts"
 
 // The account dialogs of the review step:
@@ -38,7 +44,10 @@ import { SavedPayeeRef } from "./drafts"
 //   operator: for this transfer only, or saved as a payee for next time.
 // - "savedPayee": a saved payee's account, for this transfer only or
 //   permanently.
-export type BankAccountDialogMode = "first" | "change" | "payee" | "savedPayee"
+// And outside of a payment, from Daftar Supplier:
+// - "supplier": a supplier's account, always saved permanently, with its
+//   change log.
+export type BankAccountDialogMode = "first" | "change" | "payee" | "savedPayee" | "supplier"
 
 export interface BankAccountDialogResult {
     account: BankAccount
@@ -117,22 +126,28 @@ function BankAccountDialogContent({
 
     const name = supplier?.name ?? payee?.name ?? (payeeName.trim() || "penerima")
     const title =
-        mode === "first"
-            ? `Isi rekening ${name}`
-            : mode === "change" || mode === "savedPayee"
-                ? `Ubah rekening ${name}`
-                : `Rekening ${name}`
+        mode === "supplier"
+            ? `${saved ? "Ubah" : "Isi"} rekening ${name}`
+            : mode === "first"
+                ? `Isi rekening ${name}`
+                : mode === "change" || mode === "savedPayee"
+                    ? `Ubah rekening ${name}`
+                    : `Rekening ${name}`
     const description =
-        mode === "first"
-            ? "Pertama kali membayar supplier ini. Rekening akan disimpan dan dipakai lagi berikutnya."
-            : mode === "change" || mode === "savedPayee"
-                ? saved
-                    ? `Tersimpan: ${saved.bankName} · ${saved.accountNumber} · a.n. ${saved.accountName}`
-                    : "Belum ada rekening tersimpan."
-                : "Penerima ini bukan supplier di Vmedis."
+        mode === "supplier"
+            ? saved
+                ? "Rekening baru dipakai untuk pembayaran berikutnya. Perubahannya dicatat."
+                : "Rekening disimpan dan dipakai untuk pembayaran hutang ke supplier ini."
+            : mode === "first"
+                ? "Pertama kali membayar supplier ini. Rekening akan disimpan dan dipakai lagi berikutnya."
+                : mode === "change" || mode === "savedPayee"
+                    ? saved
+                        ? `Tersimpan: ${saved.bankName} · ${saved.accountNumber} · a.n. ${saved.accountName}`
+                        : "Belum ada rekening tersimpan."
+                    : "Penerima ini bukan supplier di Vmedis."
 
     const hasScope = mode === "change" || mode === "payee" || mode === "savedPayee"
-    const willSave = mode === "first" || (hasScope && scope === "permanent")
+    const willSave = mode === "first" || mode === "supplier" || (hasScope && scope === "permanent")
 
     const submit = async (event: React.FormEvent) => {
         event.preventDefault()
@@ -166,6 +181,9 @@ function BankAccountDialogContent({
         try {
             if (supplier) {
                 const res = await putSupplierBankAccount(supplier.vmedisId, input)
+                await mutate(supplierBankAccountKey(supplier.vmedisId), res, { revalidate: false })
+                // The saved account is in res; the list (Daftar Supplier) refreshes in the background.
+                void mutate(supplierBankAccountsKey)
                 onDone({ account: res.bankAccount ?? account, saved: true })
                 toast.success(`Rekening ${supplier.name} disimpan`)
             } else {
@@ -202,7 +220,7 @@ function BankAccountDialogContent({
     }
 
     return (
-        <DialogContent className="sm:max-w-[520px]">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[520px]">
             <DialogHeader>
                 <DialogTitle>{title}</DialogTitle>
                 <DialogDescription>{description}</DialogDescription>
@@ -305,6 +323,8 @@ function BankAccountDialogContent({
                         />
                     </fieldset>
                 )}
+
+                {mode === "supplier" && supplier && <SupplierBankAccountHistory vmedisId={supplier.vmedisId} />}
 
                 {serverError && (
                     <Alert variant="destructive">

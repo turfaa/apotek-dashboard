@@ -1,5 +1,6 @@
 "use client"
 
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
     Table,
@@ -9,12 +10,15 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table"
+import { SavedSupplierBankAccount } from "@/lib/api/debt-payment"
+import { useSupplierBankAccounts } from "@/lib/api/hooks"
 import { Supplier } from "@/lib/api/supplier"
 import useSearch from "@/lib/search-hook"
 import { use, useMemo } from "react"
 import { useDebounce } from "use-debounce"
+import { SupplierBankAccountCell } from "./bank-account-cell"
 
-const headers = ["No", "Kode", "Nama", "Alamat", "Telepon"]
+const headers = ["No", "Kode", "Nama", "Alamat", "Telepon", "Rekening"]
 
 export interface SuppliersTableProps {
     suppliersPromise: Promise<Supplier[]>
@@ -26,15 +30,47 @@ export default function SuppliersTable({
     const suppliers = use(suppliersPromise)
     const { query } = useSearch()
     const [debouncedQuery] = useDebounce(query, 200)
+    const {
+        data: bankAccounts,
+        error: bankAccountsError,
+        isLoading: bankAccountsLoading,
+    } = useSupplierBankAccounts()
+
+    const accountsBySupplier = useMemo(
+        () =>
+            new Map<number, SavedSupplierBankAccount>(
+                bankAccounts?.map((a) => [a.supplierVmedisId, a]),
+            ),
+        [bankAccounts],
+    )
 
     const searchTexts = useMemo(
         () =>
-            suppliers.map((s) =>
-                [s.code, s.name, s.address, s.city, s.phone, s.mobilePhone]
+            suppliers.map((s) => {
+                const account = accountsBySupplier.get(s.vmedisId)?.bankAccount
+                const accountText = account
+                    ? [
+                        account.bankName,
+                        account.bankBIC,
+                        account.accountNumber,
+                        account.accountName,
+                    ]
+                    : bankAccounts
+                        ? ["belum diisi"]
+                        : []
+                return [
+                    s.code,
+                    s.name,
+                    s.address,
+                    s.city,
+                    s.phone,
+                    s.mobilePhone,
+                    ...accountText,
+                ]
                     .join(" ")
-                    .toLowerCase(),
-            ),
-        [suppliers],
+                    .toLowerCase()
+            }),
+        [suppliers, accountsBySupplier, bankAccounts],
     )
 
     const filtered = useMemo(() => {
@@ -72,6 +108,15 @@ export default function SuppliersTable({
                     </span>
                 )}
             </div>
+
+            {bankAccountsError && (
+                <Alert variant="destructive" className="m-4 w-auto">
+                    <AlertDescription>
+                        Gagal memuat rekening supplier. Muat ulang halaman
+                        untuk mencoba lagi.
+                    </AlertDescription>
+                </Alert>
+            )}
 
             <Table>
                 <TableHeader>
@@ -121,6 +166,18 @@ export default function SuppliersTable({
                                     .map((phone) => (
                                         <div key={phone}>{phone}</div>
                                     ))}
+                            </TableCell>
+                            <TableCell className="min-w-[220px]">
+                                <SupplierBankAccountCell
+                                    supplier={supplier}
+                                    account={
+                                        accountsBySupplier.get(
+                                            supplier.vmedisId,
+                                        ) ?? null
+                                    }
+                                    isLoading={bankAccountsLoading}
+                                    failed={!!bankAccountsError}
+                                />
                             </TableCell>
                         </TableRow>
                     ))}

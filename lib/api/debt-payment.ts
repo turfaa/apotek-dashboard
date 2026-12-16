@@ -201,6 +201,14 @@ export interface BankAccountChange {
     fileId: number | null
 }
 
+// A supplier's saved account, as listed for every supplier.
+export interface SavedSupplierBankAccount {
+    supplierVmedisId: number
+    bankAccount: BankAccount
+    updatedByEmail: string
+    updatedAt: string
+}
+
 export interface SupplierBankAccountResponse {
     supplier: SupplierRef
     bankAccount: BankAccount | null
@@ -274,6 +282,10 @@ export function getBankParticipants(): Promise<BankParticipant[]> {
 
 export function previewTransfers(invoiceIds: number[]): Promise<PreviewResponse> {
     return request("POST", "/preview", { invoiceIds })
+}
+
+export function listSupplierBankAccounts(): Promise<SavedSupplierBankAccount[]> {
+    return request("GET", "/bank-accounts")
 }
 
 export function getSupplierBankAccount(vmedisId: number): Promise<SupplierBankAccountResponse> {

@@ -938,9 +938,16 @@ const unpaidDebts = [
     outstanding: String(Number(total) - Number(paid) - Number(returned)),
 }))
 
+// Keyed by supplier Vmedis ID: 11-13 are the suppliers with debts, 1-2 the
+// ones in Daftar Supplier. Placeholder accounts only.
 const supplierAccounts = new Map([
+    [1, { bankBIC: "BMRIIDJA", accountNumber: "1111111111", accountName: "PT SUMBER SEHAT" }],
     [11, { bankBIC: "CENAIDJA", accountNumber: "3333333333", accountName: "PT SUMBER SEHAT" }],
 ])
+// Who last saved each account, and when.
+const supplierAccountUpdates = new Map(
+    [...supplierAccounts.keys()].map((id) => [id, { updatedByEmail: "admin@example.com", updatedAt: iso(daysAgo(7)) }]),
+)
 const supplierAccountChanges = new Map()
 const vmedisAccountHints = new Map([[12, "BCA 4444444444 a.n. PT MEDIKA JAYA"]])
 const debtFiles = []
@@ -1000,11 +1007,18 @@ function previewDebts(_m, body) {
     return { fetchedAt: iso(new Date()), transfers, remarkMaxLen: 100 }
 }
 
+function listSupplierAccounts() {
+    return [...supplierAccounts.keys()]
+        .sort((a, b) => a - b)
+        .map((id) => ({ supplierVmedisId: id, bankAccount: supplierAccountView(id), ...supplierAccountUpdates.get(id) }))
+}
+
 function supplierAccountResponse(id) {
+    const listed = suppliers.find((s) => s.vmedisId === id)
     return {
-        supplier: debtSuppliers.find((s) => s.vmedisId === id) ?? { vmedisId: id, name: `Supplier #${id}` },
+        supplier: debtSuppliers.find((s) => s.vmedisId === id) ?? (listed ? { vmedisId: id, name: listed.name } : { vmedisId: id, name: `Supplier #${id}` }),
         bankAccount: supplierAccountView(id),
-        vmedisAccountHint: vmedisAccountHints.get(id) ?? "",
+        vmedisAccountHint: vmedisAccountHints.get(id) ?? listed?.bankAccountNumber ?? "",
         changes: supplierAccountChanges.get(id) ?? [],
     }
 }
@@ -1019,6 +1033,7 @@ function putSupplierAccount(m, body) {
     if (!accountName) return raw(400, {}, { error: "nama pemilik rekening wajib diisi" })
     const old = supplierAccountView(id)
     supplierAccounts.set(id, { bankBIC, accountNumber, accountName })
+    supplierAccountUpdates.set(id, { updatedByEmail: "admin@example.com", updatedAt: iso(new Date()) })
     supplierAccountChanges.set(id, [
         { changedAt: iso(new Date()), changedByEmail: "admin@example.com", old, new: supplierAccountView(id), fileId: null },
         ...(supplierAccountChanges.get(id) ?? []),
@@ -1242,6 +1257,7 @@ const vmedis = [
     ["PUT", /^\/v1\/debt-payments\/payees\/(\d+)$/, savePayee],
     ["DELETE", /^\/v1\/debt-payments\/payees\/(\d+)$/, deletePayee],
     ["GET", /^\/v1\/debt-payments\/payees\/(\d+)\/changes$/, getPayeeChanges],
+    ["GET", /^\/v1\/debt-payments\/bank-accounts$/, listSupplierAccounts],
     ["GET", /^\/v1\/debt-payments\/suppliers\/(\d+)\/bank-account$/, (m) => supplierAccountResponse(Number(m[1]))],
     ["PUT", /^\/v1\/debt-payments\/suppliers\/(\d+)\/bank-account$/, putSupplierAccount],
     ["GET", /^\/v1\/debt-payments\/files\/creators$/, () => [...new Set(debtFiles.map((f) => f.createdByEmail))]],

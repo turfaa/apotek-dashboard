@@ -8,6 +8,7 @@ import {
     listFileCreators as listDebtPaymentFileCreators,
     listFiles as listDebtPaymentFiles,
     listPayees as listDebtPaymentPayees,
+    listSupplierBankAccounts,
     getPayeeChanges as getDebtPaymentPayeeChanges,
 } from "@/lib/api/debt-payment"
 import { DrugsResponse, getDrugs } from "@/lib/api/drug"
@@ -721,9 +722,24 @@ export function useDebtPaymentFile(id: number | undefined) {
     })
 }
 
+// Every supplier's saved account, for Daftar Supplier. Saving a supplier's
+// account revalidates this key and that supplier's key.
+export const supplierBankAccountsKey = "debt-payments-bank-accounts"
+
+export function supplierBankAccountKey(vmedisId: number) {
+    return ["debt-payments-supplier-bank-account", vmedisId] as const
+}
+
+export function useSupplierBankAccounts() {
+    return useSWR(supplierBankAccountsKey, () => listSupplierBankAccounts(), {
+        revalidateOnFocus: false,
+        onError: (error) => console.error("Failed to load supplier bank accounts:", error),
+    })
+}
+
 export function useSupplierBankAccount(vmedisId: number | undefined) {
     return useSWR(
-        vmedisId !== undefined ? ["debt-payments-supplier-bank-account", vmedisId] : null,
+        vmedisId !== undefined ? supplierBankAccountKey(vmedisId) : null,
         ([, vmedisId]) => getSupplierBankAccount(vmedisId),
         { revalidateOnFocus: false },
     )
