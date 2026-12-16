@@ -49,8 +49,13 @@ export function DeleteTokenButton({ tokenId }: DeleteTokenButtonProps) {
     return (
         <AlertDialog>
             <AlertDialogTrigger asChild>
-                <Button variant="destructive" size="sm">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    className="text-destructive hover:text-destructive"
+                >
                     <Trash2 className="h-4 w-4" />
+                    Hapus
                 </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>

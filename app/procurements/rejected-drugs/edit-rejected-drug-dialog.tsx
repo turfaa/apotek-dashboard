@@ -24,12 +24,22 @@ import { FormSkeleton } from "./create-rejected-drug-dialog"
 
 export interface EditRejectedDrugDialogProps {
     rejectedDrugId: string
+    // "button" shows "Ubah status"; "none" leaves opening to the caller
+    // (e.g. a row menu), through open and onOpenChange.
+    trigger?: "button" | "none"
+    open?: boolean
+    onOpenChange?: (open: boolean) => void
 }
 
 export function EditRejectedDrugDialog({
     rejectedDrugId,
+    trigger = "button",
+    open: controlledOpen,
+    onOpenChange,
 }: EditRejectedDrugDialogProps): React.ReactElement {
-    const [open, setOpenState] = useState(false)
+    const [uncontrolledOpen, setUncontrolledOpen] = useState(false)
+    const open = controlledOpen ?? uncontrolledOpen
+    const setOpenState = onOpenChange ?? setUncontrolledOpen
     const [form, setForm] = useState<FormType | null>(null)
     const [isSubmitting, setIsSubmitting] = useState(false)
     const router = useRouter()
@@ -80,11 +90,14 @@ export function EditRejectedDrugDialog({
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-                <Button variant="ghost" size="icon">
-                    <Pencil className="h-4 w-4" />
-                </Button>
-            </DialogTrigger>
+            {trigger === "button" && (
+                <DialogTrigger asChild>
+                    <Button variant="outline">
+                        <Pencil className="h-4 w-4" />
+                        Ubah status
+                    </Button>
+                </DialogTrigger>
+            )}
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>

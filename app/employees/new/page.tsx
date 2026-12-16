@@ -19,7 +19,7 @@ export default async function NewEmployeePage(): Promise<React.ReactElement> {
                 description="Buat karyawan baru dan atur gaji per shift mereka."
                 back={{ href: "/employees", label: "Data Karyawan" }}
             />
-            <div className="max-w-2xl">
+            <div className="max-w-4xl">
                 <EmployeeForm />
             </div>
         </main>

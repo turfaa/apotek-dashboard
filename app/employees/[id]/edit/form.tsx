@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import * as z from "zod"
 import { useRouter } from "next/navigation"
-import { Button } from "@/components/ui/button"
+import { FormActions, FormSection } from "@/components/form-section"
 import {
     Form,
     FormControl,
@@ -92,94 +92,93 @@ export function EditEmployeeForm({ employee, bankAccount }: EditEmployeeFormProp
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-                <FormField
-                    control={form.control}
-                    name="name"
-                    render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Nama</FormLabel>
-                            <FormControl>
-                                <Input placeholder="Masukkan nama" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                <FormField
-                    control={form.control}
-                    name="shiftFee"
-                    render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Gaji per Shift</FormLabel>
-                            <FormControl>
-                                <RupiahInput
-                                    value={field.value}
-                                    onChange={field.onChange}
-                                    onFocus={(e) => e.currentTarget.select()}
-                                />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                <FormField
-                    control={form.control}
-                    name="isActive"
-                    render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                            <div className="space-y-0.5">
-                                <FormLabel className="text-base">
-                                    Aktif
-                                </FormLabel>
-                                <FormDescription>
-                                    Nonaktifkan jika karyawan ini sudah tidak
-                                    bekerja lagi. Karyawan nonaktif tidak bisa
-                                    dipilih di halaman lain selain kehadiran.
-                                </FormDescription>
-                            </div>
-                            <FormControl>
-                                <Switch
-                                    checked={field.value}
-                                    onCheckedChange={field.onChange}
-                                />
-                            </FormControl>
-                        </FormItem>
-                    )}
-                />
-                <FormField
-                    control={form.control}
-                    name="showInAttendances"
-                    render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                            <div className="space-y-0.5">
-                                <FormLabel className="text-base">
-                                    Tampilkan di Kehadiran
-                                </FormLabel>
-                                <FormDescription>
-                                    Aktifkan jika karyawan ini muncul di
-                                    halaman kehadiran.
-                                </FormDescription>
-                            </div>
-                            <FormControl>
-                                <Switch
-                                    checked={field.value}
-                                    onCheckedChange={field.onChange}
-                                />
-                            </FormControl>
-                        </FormItem>
-                    )}
-                />
+                <FormSection title="Data karyawan" description="Nama dan gaji per shift.">
+                    <FormField
+                        control={form.control}
+                        name="name"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Nama</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="Masukkan nama" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="shiftFee"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Gaji per Shift</FormLabel>
+                                <FormControl>
+                                    <RupiahInput
+                                        value={field.value}
+                                        onChange={field.onChange}
+                                        onFocus={(e) => e.currentTarget.select()}
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                </FormSection>
+                <FormSection title="Status" description="Di mana karyawan ini muncul.">
+                    <FormField
+                        control={form.control}
+                        name="isActive"
+                        render={({ field }) => (
+                            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                                <div className="space-y-0.5">
+                                    <FormLabel className="text-base">
+                                        Aktif
+                                    </FormLabel>
+                                    <FormDescription>
+                                        Nonaktifkan jika karyawan ini sudah tidak
+                                        bekerja lagi. Karyawan nonaktif hanya bisa
+                                        dilihat di Kehadiran.
+                                    </FormDescription>
+                                </div>
+                                <FormControl>
+                                    <Switch
+                                        checked={field.value}
+                                        onCheckedChange={field.onChange}
+                                    />
+                                </FormControl>
+                            </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="showInAttendances"
+                        render={({ field }) => (
+                            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                                <div className="space-y-0.5">
+                                    <FormLabel className="text-base">
+                                        Tampilkan di Kehadiran
+                                    </FormLabel>
+                                    <FormDescription>
+                                        Aktifkan jika karyawan ini muncul di
+                                        halaman kehadiran.
+                                    </FormDescription>
+                                </div>
+                                <FormControl>
+                                    <Switch
+                                        checked={field.value}
+                                        onCheckedChange={field.onChange}
+                                    />
+                                </FormControl>
+                            </FormItem>
+                        )}
+                    />
+                </FormSection>
                 <BankAccountFields />
-                <div className="flex gap-4">
-                    <Button type="submit" disabled={form.formState.isSubmitting}>Simpan Perubahan</Button>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => router.push("/employees")}
-                    >
-                        Batal
-                    </Button>
-                </div>
+                <FormActions
+                    cancelHref="/employees"
+                    saveLabel="Simpan perubahan"
+                    submitting={form.formState.isSubmitting}
+                />
             </form>
         </Form>
     )

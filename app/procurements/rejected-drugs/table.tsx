@@ -1,11 +1,10 @@
 import React from "react"
-import Link from "next/link"
 import { Table } from "@/cui/components"
+import { EmptyState } from "@/components/empty-state"
+import { RejectedDrugRowActions } from "./row-actions"
 import { auth } from "@/lib/auth"
 import { getRejectedDrugs } from "@/lib/api/rejected-drug"
 import { SearchParams } from "@/types/search-params"
-import { EyeIcon } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
     Table as TableComp,
@@ -15,8 +14,6 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table"
-import { EditRejectedDrugDialog } from "./edit-rejected-drug-dialog"
-import { DeleteRejectedDrugButton } from "./delete-rejected-drug-button"
 
 export interface RejectedDrugsTableProps {
     searchParams: SearchParams
@@ -40,29 +37,14 @@ export default async function RejectedDrugsTable(
         <Table
             table={data}
             rowActions={[
-                (id) => (
-                    <Link
-                        href={`/procurements/rejected-drugs/${id}`}
-                        key={`view-${id}`}
-                    >
-                        <Button variant="ghost" size="icon">
-                            <EyeIcon className="h-4 w-4" />
-                        </Button>
-                    </Link>
-                ),
-                (id) => (
-                    <EditRejectedDrugDialog
-                        key={`edit-${id}`}
-                        rejectedDrugId={id}
-                    />
-                ),
-                (id) => (
-                    <DeleteRejectedDrugButton
-                        key={`delete-${id}`}
-                        rejectedDrugId={id}
-                    />
-                ),
+                (id) => <RejectedDrugRowActions key={id} id={id} />,
             ]}
+            empty={
+                <EmptyState
+                    title="Tidak ada obat tertolak yang cocok"
+                    description="Ubah pencarian atau filter status, atau catat obat tertolak baru."
+                />
+            }
         />
     )
 }

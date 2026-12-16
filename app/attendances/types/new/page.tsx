@@ -19,7 +19,7 @@ export default function NewAttendanceTypePage() {
                 description="Buat jenis kehadiran baru dan atur tipe pembayarannya."
                 back={{ href: "/attendances/types", label: "Jenis Kehadiran" }}
             />
-            <div className="max-w-2xl">
+            <div className="max-w-4xl">
                 <AttendanceTypeForm session={session} />
             </div>
         </main>

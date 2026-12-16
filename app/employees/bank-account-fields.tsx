@@ -1,5 +1,6 @@
 "use client"
 
+import { FormSection } from "@/components/form-section"
 import { useFormContext } from "react-hook-form"
 import * as z from "zod"
 import { BankCombobox } from "@/components/bank-combobox"
@@ -88,11 +89,10 @@ export function BankAccountFields(): React.ReactElement {
     const form = useFormContext<BankAccountFormValues>()
 
     return (
-        <fieldset className="rounded-lg border p-4 space-y-4">
-            <legend className="px-1 text-base font-medium">Rekening Bank (untuk transfer gaji)</legend>
-            <p className="text-sm text-muted-foreground">
-                Dipakai untuk file transfer OCBC (BI-FAST) di Snapshot Gaji. Kosongkan semua jika belum ada.
-            </p>
+        <FormSection
+            title="Rekening bank"
+            description="Untuk file transfer OCBC (BI-FAST) di Snapshot Gaji. Kosongkan semua jika belum ada."
+        >
             <FormField
                 control={form.control}
                 name="bankBIC"
@@ -152,7 +152,7 @@ export function BankAccountFields(): React.ReactElement {
                     Kosongkan data rekening
                 </Button>
             )}
-        </fieldset>
+        </FormSection>
     )
 }
 

@@ -11,6 +11,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table"
+import { EmptyState } from "@/components/empty-state"
 import { DeleteTokenButton } from "./delete-token-button"
 
 export default async function TokensTable(): Promise<React.ReactElement> {
@@ -21,6 +22,12 @@ export default async function TokensTable(): Promise<React.ReactElement> {
         <Table
             table={data}
             rowActions={[(id) => <DeleteTokenButton key={id} tokenId={id} />]}
+            empty={
+                <EmptyState
+                    title="Belum ada token"
+                    description="Tambahkan token Vmedis agar data apotek bisa diambil."
+                />
+            }
         />
     )
 }

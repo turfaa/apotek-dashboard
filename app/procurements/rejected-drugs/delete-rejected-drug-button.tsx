@@ -21,11 +21,18 @@ import { useRouter } from "next/navigation"
 export interface DeleteRejectedDrugButtonProps {
     rejectedDrugId: string
     redirectTo?: string
+    // As in EditRejectedDrugDialog.
+    trigger?: "button" | "none"
+    open?: boolean
+    onOpenChange?: (open: boolean) => void
 }
 
 export function DeleteRejectedDrugButton({
     rejectedDrugId,
     redirectTo,
+    trigger = "button",
+    open,
+    onOpenChange,
 }: DeleteRejectedDrugButtonProps): React.ReactElement {
     const [isDeleting, setIsDeleting] = useState(false)
     const router = useRouter()
@@ -49,12 +56,18 @@ export function DeleteRejectedDrugButton({
     }
 
     return (
-        <AlertDialog>
-            <AlertDialogTrigger asChild>
-                <Button variant="ghost" size="icon">
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-            </AlertDialogTrigger>
+        <AlertDialog open={open} onOpenChange={onOpenChange}>
+            {trigger === "button" && (
+                <AlertDialogTrigger asChild>
+                    <Button
+                        variant="outline"
+                        className="text-destructive hover:text-destructive"
+                    >
+                        <Trash2 className="h-4 w-4" />
+                        Hapus
+                    </Button>
+                </AlertDialogTrigger>
+            )}
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>Hapus Obat Tertolak</AlertDialogTitle>

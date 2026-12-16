@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import * as z from "zod"
 import { useRouter } from "next/navigation"
-import { Button } from "@/components/ui/button"
+import { FormActions, FormSection } from "@/components/form-section"
 import {
     Form,
     FormControl,
@@ -71,85 +71,90 @@ export function WorkTypeForm({ session }: WorkTypeFormProps) {
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-                <FormField
-                    control={form.control}
-                    name="name"
-                    render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Nama</FormLabel>
-                            <FormControl>
-                                <Input placeholder="Masukkan nama" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )}
+                <FormSection
+                    title="Jenis pekerjaan"
+                    description="Nama dan satuan hasil yang dicatat di Laporan Pekerjaan."
+                >
+                    <FormField
+                        control={form.control}
+                        name="name"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Nama</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="Masukkan nama" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="outcomeUnit"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Satuan Hasil</FormLabel>
+                                <FormControl>
+                                    <Input
+                                        placeholder="Contoh: pasien, resep, dll"
+                                        {...field}
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                </FormSection>
+                <FormSection
+                    title="Gaji"
+                    description="Pengali gaji untuk setiap satuan hasil, dan catatan bila perlu."
+                >
+                    <FormField
+                        control={form.control}
+                        name="multiplier"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Pengali Gaji</FormLabel>
+                                <FormControl>
+                                    <Input
+                                        type="number"
+                                        step="0.1"
+                                        placeholder="1"
+                                        {...field}
+                                        onChange={(e) =>
+                                            field.onChange(
+                                                parseFloat(e.target.value),
+                                            )
+                                        }
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="notes"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Catatan</FormLabel>
+                                <FormControl>
+                                    <Textarea
+                                        placeholder="Masukkan catatan tambahan (opsional)"
+                                        className="resize-none"
+                                        {...field}
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                </FormSection>
+                <FormActions
+                    cancelHref="/works/types"
+                    saveLabel="Tambah jenis pekerjaan"
+                    submitting={form.formState.isSubmitting}
                 />
-                <FormField
-                    control={form.control}
-                    name="outcomeUnit"
-                    render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Satuan Hasil</FormLabel>
-                            <FormControl>
-                                <Input
-                                    placeholder="Contoh: pasien, resep, dll"
-                                    {...field}
-                                />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                <FormField
-                    control={form.control}
-                    name="multiplier"
-                    render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Pengali Gaji</FormLabel>
-                            <FormControl>
-                                <Input
-                                    type="number"
-                                    step="0.1"
-                                    placeholder="1"
-                                    {...field}
-                                    onChange={(e) =>
-                                        field.onChange(
-                                            parseFloat(e.target.value),
-                                        )
-                                    }
-                                />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                <FormField
-                    control={form.control}
-                    name="notes"
-                    render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Catatan</FormLabel>
-                            <FormControl>
-                                <Textarea
-                                    placeholder="Masukkan catatan tambahan (opsional)"
-                                    className="resize-none"
-                                    {...field}
-                                />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                <div className="flex gap-4">
-                    <Button type="submit">Tambah Jenis Pekerjaan</Button>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => router.push("/works/types")}
-                    >
-                        Batal
-                    </Button>
-                </div>
             </form>
         </Form>
     )

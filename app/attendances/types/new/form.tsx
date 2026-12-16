@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import * as z from "zod"
 import { useRouter } from "next/navigation"
-import { Button } from "@/components/ui/button"
+import { FormActions, FormSection } from "@/components/form-section"
 import {
     Form,
     FormControl,
@@ -74,86 +74,85 @@ export function AttendanceTypeForm({ session }: AttendanceTypeFormProps) {
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-                <FormField
-                    control={form.control}
-                    name="name"
-                    render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Nama</FormLabel>
-                            <FormControl>
-                                <Input
-                                    placeholder="Masukkan nama jenis kehadiran"
-                                    {...field}
-                                />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                <FormField
-                    control={form.control}
-                    name="payableType"
-                    render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Tipe Pembayaran</FormLabel>
-                            <Select
-                                onValueChange={field.onChange}
-                                defaultValue={field.value}
-                            >
+                <FormSection
+                    title="Jenis kehadiran"
+                    description="Nama di Kehadiran, dan tipe pembayarannya: menentukan warna sel dan cara gaji dihitung."
+                >
+                    <FormField
+                        control={form.control}
+                        name="name"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Nama</FormLabel>
                                 <FormControl>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Pilih tipe pembayaran" />
-                                    </SelectTrigger>
+                                    <Input
+                                        placeholder="Masukkan nama jenis kehadiran"
+                                        {...field}
+                                    />
                                 </FormControl>
-                                <SelectContent>
-                                    <SelectItem value={PayableType.Working}>
-                                        Kerja
-                                    </SelectItem>
-                                    <SelectItem value={PayableType.Benefit}>
-                                        Tunjangan
-                                    </SelectItem>
-                                    <SelectItem value={PayableType.None}>
-                                        Tidak Ada
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <FormMessage />
-                        </FormItem>
-                    )}
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="payableType"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Tipe Pembayaran</FormLabel>
+                                <Select
+                                    onValueChange={field.onChange}
+                                    defaultValue={field.value}
+                                >
+                                    <FormControl>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Pilih tipe pembayaran" />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        <SelectItem value={PayableType.Working}>Kerja</SelectItem>
+                                        <SelectItem value={PayableType.Benefit}>Tunjangan</SelectItem>
+                                        <SelectItem value={PayableType.None}>Tidak Ada</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                </FormSection>
+                <FormSection
+                    title="Kuota"
+                    description="Batas berapa kali karyawan bisa memakai jenis kehadiran ini."
+                >
+                    <FormField
+                        control={form.control}
+                        name="hasQuota"
+                        render={({ field }) => (
+                            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                                <div className="space-y-0.5">
+                                    <FormLabel className="text-base">
+                                        Kuota
+                                    </FormLabel>
+                                    <FormDescription>
+                                        Aktifkan jika jenis kehadiran ini memiliki
+                                        batasan kuota per karyawan.
+                                    </FormDescription>
+                                </div>
+                                <FormControl>
+                                    <Switch
+                                        checked={field.value}
+                                        onCheckedChange={field.onChange}
+                                    />
+                                </FormControl>
+                            </FormItem>
+                        )}
+                    />
+                </FormSection>
+                <FormActions
+                    cancelHref="/attendances/types"
+                    saveLabel="Tambah jenis kehadiran"
+                    submitting={form.formState.isSubmitting}
                 />
-                <FormField
-                    control={form.control}
-                    name="hasQuota"
-                    render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                            <div className="space-y-0.5">
-                                <FormLabel className="text-base">
-                                    Kuota
-                                </FormLabel>
-                                <FormDescription>
-                                    Aktifkan jika jenis kehadiran ini memiliki
-                                    batasan kuota per karyawan.
-                                </FormDescription>
-                            </div>
-                            <FormControl>
-                                <Switch
-                                    checked={field.value}
-                                    onCheckedChange={field.onChange}
-                                />
-                            </FormControl>
-                        </FormItem>
-                    )}
-                />
-                <div className="flex gap-4">
-                    <Button type="submit">Tambah Jenis Kehadiran</Button>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => router.push("/attendances/types")}
-                    >
-                        Batal
-                    </Button>
-                </div>
             </form>
         </Form>
     )

@@ -19,7 +19,7 @@ export default function NewWorkTypePage() {
                 description="Buat jenis pekerjaan baru dan atur pengali gajinya."
                 back={{ href: "/works/types", label: "Jenis Pekerjaan" }}
             />
-            <div className="max-w-2xl">
+            <div className="max-w-4xl">
                 <WorkTypeForm session={session} />
             </div>
         </main>

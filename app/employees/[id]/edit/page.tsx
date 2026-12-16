@@ -38,7 +38,7 @@ export default async function EditEmployeePage({
                 description="Ubah data karyawan, gaji per shift dan rekening bank mereka."
                 back={{ href: "/employees", label: "Data Karyawan" }}
             />
-            <div className="max-w-2xl">
+            <div className="max-w-4xl">
                 <EditEmployeeForm employee={employee} bankAccount={bankAccount} />
             </div>
         </main>
