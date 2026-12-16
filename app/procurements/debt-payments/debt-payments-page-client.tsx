@@ -4,7 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { History, Loader2, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
-import { SupplierCombobox } from "@/components/purchase-order-letter/supplier-combobox"
+import { SupplierCount, SupplierFilter } from "@/components/supplier-filter"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -182,16 +182,16 @@ interface DebtsTableProps {
 function DebtsTable({ debts, fetchedAt, selected, setSelected, stale }: DebtsTableProps): React.ReactElement {
     const { format: rupiahFormat } = useRupiahFormat()
     const [query, setQuery] = useState("")
-    const [supplier, setSupplier] = useState<number | null>(null)
-
-    const suppliers = [...new Map(debts.map((d) => [d.supplier.vmedisId, d.supplier])).values()].sort((a, b) =>
-        a.name.localeCompare(b.name),
-    )
+    // The supplier's Vmedis id, as the filter's value.
+    const [supplier, setSupplier] = useState<string | null>(null)
 
     const q = query.trim().toLowerCase()
-    const rows = debts
-        .filter((d) => !q || d.invoiceNumber.toLowerCase().includes(q) || d.poNumber.toLowerCase().includes(q))
-        .filter((d) => supplier === null || d.supplier.vmedisId === supplier)
+    const matching = debts.filter(
+        (d) => !q || d.invoiceNumber.toLowerCase().includes(q) || d.poNumber.toLowerCase().includes(q),
+    )
+    const suppliers = countDebtSuppliers(debts, matching)
+    const rows = matching
+        .filter((d) => supplier === null || String(d.supplier.vmedisId) === supplier)
         .sort((a, b) => (a.invoiceDate < b.invoiceDate ? -1 : a.invoiceDate > b.invoiceDate ? 1 : 0))
 
     const allChecked = rows.length > 0 && rows.every((d) => selected.has(d.vmedisId))
@@ -237,12 +237,11 @@ function DebtsTable({ debts, fetchedAt, selected, setSelected, stale }: DebtsTab
                     onChange={(e) => setQuery(e.target.value)}
                     className="w-full sm:w-[240px]"
                 />
-                <SupplierCombobox
+                <SupplierFilter
                     suppliers={suppliers}
+                    total={matching.length}
                     value={supplier}
                     onChange={setSupplier}
-                    allLabel="Semua supplier"
-                    className="w-full sm:w-[240px]"
                 />
                 <span className="text-xs text-muted-foreground sm:ml-auto">
                     {stale ? "Memuat ulang dari Vmedis…" : `Diambil dari Vmedis: ${formatDateTime(fetchedAt)}`}
@@ -371,12 +370,14 @@ function SelectionBar({
             <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2">
                 {chosen.length > 0 ? (
                     <>
-                        <div className="text-sm">
-                            <strong>{chosen.length} faktur dipilih</strong> · {suppliers} supplier → {suppliers} transfer
-                        </div>
-                        <div className="text-sm text-muted-foreground">
-                            Total <strong className="text-foreground">{rupiah.format(total, rupiahFormat)}</strong>
-                        </div>
+                        <p className="text-sm" aria-label="Faktur dipilih">
+                            <strong className="tabular-nums">{chosen.length}</strong> faktur ·{" "}
+                            <strong className="tabular-nums">{suppliers}</strong> supplier ·{" "}
+                            {/* One transfer per supplier. */}
+                            <strong className="tabular-nums">{suppliers}</strong> transfer
+                            <span className="ml-5 text-muted-foreground">Total</span>{" "}
+                            <strong className="text-base tabular-nums">{rupiah.format(total, rupiahFormat)}</strong>
+                        </p>
                     </>
                 ) : (
                     <div className="text-sm text-muted-foreground">Belum ada faktur dipilih.</div>
@@ -395,6 +396,19 @@ function SelectionBar({
             </div>
         </div>
     )
+}
+
+// Every supplier with unpaid invoices, by name, with how many of its
+// invoices match the search.
+function countDebtSuppliers(debts: Debt[], matching: Debt[]): SupplierCount[] {
+    const counts = new Map<number, SupplierCount>()
+    for (const d of debts) {
+        if (!counts.has(d.supplier.vmedisId)) {
+            counts.set(d.supplier.vmedisId, { value: String(d.supplier.vmedisId), label: d.supplier.name, count: 0 })
+        }
+    }
+    for (const d of matching) counts.get(d.supplier.vmedisId)!.count++
+    return [...counts.values()].sort((a, b) => a.label.localeCompare(b.label, "id"))
 }
 
 function DebtsSkeleton(): React.ReactElement {
