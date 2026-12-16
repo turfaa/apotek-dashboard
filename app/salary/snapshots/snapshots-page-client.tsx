@@ -12,12 +12,13 @@ import { useSalarySnapshots } from "@/lib/api/hooks"
 import { Session } from "next-auth"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { BookCheck, Eye, RotateCcw, Trash2 } from "lucide-react"
+import Link from "next/link"
+import { EmptyState } from "@/components/empty-state"
+import { SnapshotRowActions } from "./row-actions"
 import { toast } from "sonner"
 import { format } from "date-fns"
 import { id } from "date-fns/locale"
 import { rupiah } from "@/lib/rupiah"
-import { useRouter } from "next/navigation"
 import { DeleteSnapshotDialog } from "./delete-snapshot-dialog"
 import {
     Table,
@@ -30,7 +31,7 @@ import {
 import { RupiahFormatProvider, useRupiahFormat } from "@/lib/rupiah-format-context"
 import { RupiahFormatToggle } from "@/components/rupiah-format-toggle"
 import { usePrintMode } from "@/lib/print-mode"
-import { SlipPdfButton, SlipsZipButton } from "./slip-download"
+import { SlipsZipButton } from "./slip-download"
 import { BIFASTDownloadButton } from "./bifast-download"
 import { JournalStatusBadge } from "./journal"
 import { PostJournalDialog } from "./post-journal-dialog"
@@ -53,7 +54,6 @@ function SnapshotsPageClientContent({
     const employees = use(employeesPromise)
     const session = use(sessionPromise)
     const searchParams = use(searchParamsPromise)
-    const router = useRouter()
     const { format: rupiahFormat } = useRupiahFormat()
     const { isPrintMode } = usePrintMode(session?.user?.role)
     const employeeID = searchParams.employeeID ? parseInt(searchParams.employeeID) : undefined
@@ -101,10 +101,6 @@ function SnapshotsPageClientContent({
     const openDeleteDialog = (snapshot: SalarySnapshot) => {
         setSnapshotToDelete(snapshot)
         setShowDeleteDialog(true)
-    }
-
-    const viewSnapshot = (snapshot: SalarySnapshot) => {
-        router.push(`/salary/snapshots/${snapshot.id}`)
     }
 
     return (
@@ -162,9 +158,17 @@ function SnapshotsPageClientContent({
                             Memuat snapshot gaji...
                         </div>
                     ) : snapshots.length === 0 ? (
-                        <div className="text-center text-muted-foreground py-8">
-                            Belum ada snapshot gaji
-                        </div>
+                        <EmptyState
+                            title="Belum ada snapshot gaji"
+                            description="Snapshot dibuat dari Kalkulator Gaji, per karyawan dan bulan."
+                            action={
+                                <Button asChild variant="outline">
+                                    <Link href={`/salary/calculator${searchParams.month ? `?month=${searchParams.month}` : ""}`}>
+                                        Buka Kalkulator Gaji
+                                    </Link>
+                                </Button>
+                            }
+                        />
                     ) : (
                         <Table>
                             <TableHeader>
@@ -175,7 +179,9 @@ function SnapshotsPageClientContent({
                                     <TableHead className="text-right">Total</TableHead>
                                     <TableHead>Dibuat</TableHead>
                                     <TableHead>Jurnal Vmedis</TableHead>
-                                    <TableHead className="text-right">Aksi</TableHead>
+                                    <TableHead className="text-right">
+                                        <span className="sr-only">Aksi</span>
+                                    </TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -187,54 +193,35 @@ function SnapshotsPageClientContent({
                                     return (
                                         <TableRow key={snapshot.id}>
                                             <TableCell className="font-medium">
-                                                {employee?.name || "Karyawan tidak ditemukan"}
+                                                <Link href={`/salary/snapshots/${snapshot.id}`} className="hover:underline">
+                                                    {employee?.name || "Karyawan tidak ditemukan"}
+                                                </Link>
                                             </TableCell>
-                                            <TableCell>{monthDisplay}</TableCell>
+                                            <TableCell className="whitespace-nowrap">{monthDisplay}</TableCell>
                                             <TableCell className="text-right">
                                                 {rupiah.format(snapshot.salary.totalWithoutDebt, rupiahFormat)}
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 {rupiah.format(snapshot.salary.total, rupiahFormat)}
                                             </TableCell>
-                                            <TableCell>
-                                                {format(snapshot.createdAt, "dd MMM yyyy HH:mm", { locale: id })}
+                                            <TableCell className="whitespace-nowrap">
+                                                {format(snapshot.createdAt, "dd MMM yyyy", { locale: id })}
+                                                <span className="block text-xs text-muted-foreground">
+                                                    {format(snapshot.createdAt, "HH:mm", { locale: id })}
+                                                </span>
                                             </TableCell>
                                             <TableCell>
                                                 <JournalStatusBadge status={snapshot.journalStatus} />
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                <div className="flex gap-2 justify-end">
-                                                    <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        onClick={() => viewSnapshot(snapshot)}
-                                                    >
-                                                        <Eye className="h-4 w-4" />
-                                                    </Button>
-                                                    {!isPrintMode && (
-                                                        <SlipPdfButton snapshotID={snapshot.id} variant="icon" />
-                                                    )}
-                                                    {!isPrintMode && snapshot.journalStatus !== "posted" && (
-                                                        <Button
-                                                            size="sm"
-                                                            onClick={() => setSnapshotToPost(snapshot)}
-                                                        >
-                                                            {snapshot.journalStatus === "partial" ? <RotateCcw /> : <BookCheck />}
-                                                            {snapshot.journalStatus === "partial" ? "Ulangi Posting" : "Posting ke Jurnal"}
-                                                        </Button>
-                                                    )}
-                                                    {snapshot.journalStatus === "none" && (
-                                                        <Button
-                                                            variant="destructive"
-                                                            size="sm"
-                                                            onClick={() => openDeleteDialog(snapshot)}
-                                                            title="Hapus snapshot"
-                                                            aria-label="Hapus snapshot"
-                                                        >
-                                                            <Trash2 className="h-4 w-4" />
-                                                        </Button>
-                                                    )}
-                                                </div>
+                                                {isPrintMode ? null : (
+                                                    <SnapshotRowActions
+                                                        snapshot={snapshot}
+                                                        employeeName={employee?.name ?? "Karyawan tidak ditemukan"}
+                                                        onPost={() => setSnapshotToPost(snapshot)}
+                                                        onDelete={() => openDeleteDialog(snapshot)}
+                                                    />
+                                                )}
                                             </TableCell>
                                         </TableRow>
                                     )

@@ -49,9 +49,12 @@ export function ExtraInfosTable({
                         </TableCell>
                         <TableCell className="text-right">
                             <Button
-                                variant="destructive"
+                                variant="ghost"
                                 size="sm"
+                                className="text-destructive hover:text-destructive"
                                 onClick={() => onDelete(extraInfo)}
+                                aria-label={`Hapus ${extraInfo.description}`}
+                                title="Hapus"
                             >
                                 <Trash2 className="h-4 w-4" />
                             </Button>

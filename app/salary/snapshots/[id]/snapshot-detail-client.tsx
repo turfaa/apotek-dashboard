@@ -82,13 +82,13 @@ export function SnapshotDetailClient({
                     back={{ href: `/salary/snapshots?month=${snapshot.month}`, label: "Snapshot Gaji" }}
                     actions={
                         <>
-                            <SlipPdfButton snapshotID={snapshot.id} variant="label" />
                             {journalStatus !== "posted" && (
                                 <Button onClick={() => setShowPostDialog(true)}>
                                     {journalStatus === "partial" ? <RotateCcw /> : <BookCheck />}
                                     {journalStatus === "partial" ? "Ulangi Posting" : "Posting ke Jurnal Vmedis"}
                                 </Button>
                             )}
+                            <SlipPdfButton snapshotID={snapshot.id} variant="label" />
                             <DeleteButton
                                 disabled={journalStatus !== "none"}
                                 onClick={() => setShowDeleteDialog(true)}
@@ -133,7 +133,12 @@ export function SnapshotDetailClient({
 // posted to the Vmedis journal.
 function DeleteButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }): React.ReactElement {
     const button = (
-        <Button variant="destructive" onClick={onClick} disabled={disabled}>
+        <Button
+            variant="outline"
+            className="text-destructive hover:text-destructive"
+            onClick={onClick}
+            disabled={disabled}
+        >
             <Trash2 />
             Hapus Snapshot
         </Button>

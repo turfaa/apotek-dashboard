@@ -1,5 +1,7 @@
 "use client"
 
+import { EmptyState } from "@/components/empty-state"
+
 import { use, useState } from "react"
 import MonthPicker from "@/components/month-picker"
 import { EmployeePicker } from "@/components/employee-picker"
@@ -144,11 +146,11 @@ export function ExtraInfosPageClient({
             )}
 
             {!selectedEmployee && (
-                <Card>
-                    <CardContent className="text-center text-muted-foreground py-8">
-                        Pilih karyawan untuk melihat informasi tambahan
-                    </CardContent>
-                </Card>
+                <EmptyState
+                    className="rounded-lg border"
+                    title="Belum ada karyawan dipilih"
+                    description="Pilih karyawan di atas untuk melihat informasi tambahan."
+                />
             )}
 
             <AddExtraInfoDialog

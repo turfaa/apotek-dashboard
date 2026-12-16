@@ -36,7 +36,7 @@ function describeSlipError(error: unknown, kind: "pdf" | "zip"): string {
 
 // Runs a download, with the button disabled while it runs and a toast when it
 // fails.
-function useDownload(kind: "pdf" | "zip", download: () => Promise<void>) {
+export function useDownload(kind: "pdf" | "zip", download: () => Promise<void>) {
     const [pending, setPending] = useState(false)
 
     async function run(): Promise<void> {
@@ -62,8 +62,13 @@ interface SlipPdfButtonProps {
     variant: "icon" | "label"
 }
 
+// The pay slip PDF of one snapshot, for a button or a menu item.
+export function useSlipPdfDownload(snapshotID: number) {
+    return useDownload("pdf", () => downloadSalarySlipPdf(snapshotID))
+}
+
 export function SlipPdfButton({ snapshotID, variant }: SlipPdfButtonProps): React.ReactElement {
-    const { pending, run } = useDownload("pdf", () => downloadSalarySlipPdf(snapshotID))
+    const { pending, run } = useSlipPdfDownload(snapshotID)
     const icon = pending ? <Loader2 className="animate-spin" /> : <FileDown />
 
     if (variant === "icon") {
@@ -82,7 +87,7 @@ export function SlipPdfButton({ snapshotID, variant }: SlipPdfButtonProps): Reac
     }
 
     return (
-        <Button onClick={run} disabled={pending}>
+        <Button variant="outline" onClick={run} disabled={pending}>
             {icon}
             {pending ? "Menyiapkan PDF…" : "Unduh PDF"}
         </Button>

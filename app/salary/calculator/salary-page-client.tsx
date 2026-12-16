@@ -1,5 +1,7 @@
 "use client"
 
+import { EmptyState } from "@/components/empty-state"
+
 import { use, useState } from "react"
 import MonthPicker from "@/components/month-picker"
 import { EmployeePicker } from "@/components/employee-picker"
@@ -197,8 +199,9 @@ export function SalaryPageClient({
                                 </a>
                             </Button>
                             <Button
-                                variant="destructive"
+                                variant="outline"
                                 size="sm"
+                                className="text-destructive hover:text-destructive"
                                 onClick={() => setShowDeleteSnapshotDialog(true)}
                             >
                                 <Trash2 className="h-4 w-4 mr-2" />
@@ -267,11 +270,11 @@ export function SalaryPageClient({
             )}
 
             {!selectedEmployee && (
-                <Card>
-                    <CardContent className="text-center text-muted-foreground py-8">
-                        Pilih karyawan untuk melihat data gaji
-                    </CardContent>
-                </Card>
+                <EmptyState
+                    className="rounded-lg border"
+                    title="Belum ada karyawan dipilih"
+                    description="Pilih karyawan di atas untuk melihat data gaji."
+                />
             )}
 
             <AddComponentDialog

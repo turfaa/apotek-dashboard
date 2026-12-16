@@ -19,14 +19,14 @@ export interface SalaryCardProps {
 export function SalaryCard({ salary, employeeName, monthDisplay }: SalaryCardProps): React.ReactElement {
     return (
         <Card>
-            <CardHeader>
+            <CardHeader className="px-4 sm:px-6">
                 <CardTitle>
                     Gaji {employeeName} - {monthDisplay}
                 </CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="px-4 sm:px-6">
                 <div className="space-y-4">
-                    <Table>
+                    <Table className="text-xs sm:text-sm">
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Komponen</TableHead>
@@ -58,15 +58,15 @@ export function SalaryCard({ salary, employeeName, monthDisplay }: SalaryCardPro
                     <div className="border-t pt-4 space-y-4">
                         {salary.totalWithoutDebt !== salary.total && (
                             <div className="flex justify-between items-center">
-                                <span className="text-lg font-semibold">Total Gaji (Tanpa Utang):</span>
-                                <span className="text-lg font-bold">
+                                <span className="text-base font-semibold sm:text-lg">Total Gaji (Tanpa Utang):</span>
+                                <span className="text-base font-bold whitespace-nowrap sm:text-lg">
                                     {rupiah.format(salary.totalWithoutDebt)}
                                 </span>
                             </div>
                         )}
                         <div className="flex justify-between items-center">
-                            <span className="text-lg font-semibold">Total Gaji:</span>
-                            <span className="text-lg font-bold">
+                            <span className="text-base font-semibold sm:text-lg">Total Gaji:</span>
+                            <span className="text-base font-bold whitespace-nowrap sm:text-lg">
                                 {rupiah.format(salary.total)}
                             </span>
                         </div>
