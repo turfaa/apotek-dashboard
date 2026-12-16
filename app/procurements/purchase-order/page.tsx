@@ -4,11 +4,16 @@ import NewDrugButton from "@/app/procurements/purchase-order/new-drug-button"
 import PurchaseOrderLetterButton from "@/app/procurements/purchase-order/purchase-order-letter-button"
 import RefreshButton from "@/app/procurements/purchase-order/refresh-button"
 import PurchaseOrderTable from "@/app/procurements/purchase-order/table"
-import PurchaseOrderTitle from "@/app/procurements/purchase-order/title"
+import PurchaseOrderTitle, {
+    PurchaseOrderSubtitle,
+} from "@/app/procurements/purchase-order/title"
+import PurchaseOrderSupplierFilter from "@/app/procurements/purchase-order/supplier-filter"
+import { PageHeader } from "@/components/page-header"
 import SearchButton from "@/components/search-button"
 import moment from "moment/moment"
 import { Metadata } from "next"
 import { Card, CardContent } from "@/components/ui/card"
+import { NO_SUPPLIER } from "@/lib/supplier-counts"
 import { SearchParams } from "@/types/search-params"
 import { auth } from "@/lib/auth"
 import { getPurchaseOrderLetterEmployees } from "@/lib/api/purchase-order-letter"
@@ -20,15 +25,17 @@ interface PurchaseOrderProps {
 export async function generateMetadata(
     props: PurchaseOrderProps,
 ): Promise<Metadata> {
-    const { query, print } = await props.searchParams
+    const { query, supplier, print } = await props.searchParams
 
+    // The printout's file name: the date and who the order is for.
+    const recipient = supplier && supplier !== NO_SUPPLIER ? supplier : query
     let title
     if (print === "true") {
         title = {
-            absolute: `${moment().format("YYYY-MM-DD")}${query ? ` - ${query}` : ""}`,
+            absolute: `${moment().format("YYYY-MM-DD")}${recipient ? ` - ${recipient}` : ""}`,
         }
     } else {
-        title = "Daftar Pesanan"
+        title = "Buat Pesanan"
     }
 
     return {
@@ -49,27 +56,34 @@ export default function PurchaseOrder() {
 
     return (
         <main className="p-4 md:p-10 mx-auto">
-            <div className="flex pb-4">
-                <PurchaseOrderTitle />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <SearchButton />
-
-                <div className="justify-self-end flex flex-wrap justify-end gap-4">
-                    <NewDrugButton />
-                    <GenerateButton />
-                    <RefreshButton />
-                    <PurchaseOrderLetterButton
-                        employeesPromise={employeesPromise}
+            <PageHeader
+                title={<PurchaseOrderTitle />}
+                print={false}
+                actions={
+                    <>
+                        <RefreshButton />
+                        <GenerateButton />
+                        <NewDrugButton />
+                        <PurchaseOrderLetterButton
+                            employeesPromise={employeesPromise}
+                        />
+                    </>
+                }
+            >
+                <PurchaseOrderSubtitle />
+                <div className="flex flex-col gap-3 print:hidden">
+                    <SearchButton
+                        placeholder="Cari obat atau pabrik"
+                        className="md:max-w-md"
                     />
+                    <PurchaseOrderSupplierFilter />
                 </div>
-            </div>
+            </PageHeader>
 
             <GeneratingAlert />
 
-            <Card className="mt-4">
-                <CardContent className="mt-2">
+            <Card className="mt-4 print:border-0 print:shadow-none">
+                <CardContent className="p-2 md:p-4 print:p-0">
                     <PurchaseOrderTable />
                 </CardContent>
             </Card>

@@ -20,7 +20,7 @@ export default function GeneratingAlert(): React.ReactElement {
             <AlertDescription>
                 Rekomendasi pesanan sedang dibuat dan bisa memakan waktu hingga
                 10 menit. Tombol &quot;Buat Rekomendasi&quot; akan tersedia lagi
-                setelah proses selesai. Tekan &quot;Refresh&quot; untuk memuat
+                setelah proses selesai. Tekan &quot;Muat ulang&quot; untuk memuat
                 hasil terbaru.
             </AlertDescription>
         </Alert>

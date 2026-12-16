@@ -22,7 +22,7 @@ export default function RefreshButton(): React.ReactElement {
             onClick={() => refresh()}
         >
             <ReloadIcon className="w-4 h-4 mr-2" />
-            Refresh
+            Muat ulang
         </Button>
     )
 }

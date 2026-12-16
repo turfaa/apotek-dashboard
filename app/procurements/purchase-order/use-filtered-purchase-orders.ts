@@ -3,6 +3,9 @@
 import { usePurchaseOrders } from "@/lib/api/hooks"
 import { ProcurementRecommendation } from "@/lib/api/procurement-recommendation"
 import useSearch from "@/lib/search-hook"
+import { useQueryState } from "nuqs"
+import { SupplierCount } from "@/components/supplier-filter"
+import { countSuppliers, sameSupplier } from "@/lib/supplier-counts"
 
 export interface Row {
     vmedisCode: string
@@ -19,9 +22,17 @@ export interface Row {
 
 export interface FilteredPurchaseOrders {
     // The rows the Buat Pesanan table shows: filtered by the search query and
-    // sorted by name, with the current edits.
+    // the supplier, sorted by name, with the current edits.
     rows: Row[]
     query: string
+    // The chosen supplier filter, or null for every supplier.
+    supplier: string | null
+    setSupplier: (supplier: string | null) => void
+    // Every supplier among the rows that match the search query, by name.
+    // Values are kept in the URL: the supplier as typed, or NO_SUPPLIER.
+    suppliers: SupplierCount[]
+    // Rows that match the search query, whatever their supplier.
+    totalCount: number
     isLoading: boolean
     error?: Error
 }
@@ -31,9 +42,10 @@ export interface FilteredPurchaseOrders {
 export function useFilteredPurchaseOrders(): FilteredPurchaseOrders {
     const { data, isLoading, error } = usePurchaseOrders()
     const { query } = useSearch()
+    const [supplier, setSupplier] = useQueryState("supplier")
 
     const lowerQuery = query.toLowerCase()
-    const rows: Row[] = Object.values(data || {})
+    const matching: Row[] = Object.values(data || {})
         .map((procurement: ProcurementRecommendation) => ({
             vmedisCode: procurement.drug.vmedisCode,
             name: procurement.drug.name,
@@ -52,7 +64,25 @@ export function useFilteredPurchaseOrders(): FilteredPurchaseOrders {
         )
         .sort((a, b) => a.name.localeCompare(b.name))
 
-    return { rows, query, isLoading, error }
+    const suppliers = countSuppliers(
+        matching.map((row) => row.supplier),
+        supplier,
+    )
+    const rows =
+        supplier === null
+            ? matching
+            : matching.filter((row) => sameSupplier(row.supplier, supplier))
+
+    return {
+        rows,
+        query,
+        supplier,
+        setSupplier: (next) => setSupplier(next),
+        suppliers,
+        totalCount: matching.length,
+        isLoading,
+        error,
+    }
 }
 
 // Rows added with Tambah Obat get a random code, so their code is not a

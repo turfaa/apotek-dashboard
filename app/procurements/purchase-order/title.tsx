@@ -1,45 +1,44 @@
 "use client"
 
-import { Title, Subtitle } from "@/components/typography"
 import { Skeleton } from "@/components/ui/skeleton"
 import { usePurchaseOrders } from "@/lib/api/hooks"
 import { usePrintMode } from "@/lib/print-mode"
-import useSearch from "@/lib/search-hook"
 import { useHydrated } from "@/lib/use-hydrated"
 import { useState } from "react"
+import { supplierLabel } from "@/lib/supplier-counts"
+import { useFilteredPurchaseOrders } from "./use-filtered-purchase-orders"
 
-export default function PurchaseOrderTitle() {
-    const ssrCompleted = useHydrated()
+// On screen the page is Buat Pesanan; the printout keeps its old heading,
+// with the date it was printed.
+export default function PurchaseOrderTitle(): React.ReactElement {
     const [today] = useState(() => new Date())
-
     const { isPrintMode } = usePrintMode()
-    const { query } = useSearch()
-    const { computedAt, isLoading, error } = usePurchaseOrders()
 
-    const showComputedAt =
-        !isPrintMode &&
-        ssrCompleted &&
-        !isLoading &&
-        !error &&
-        computedAt !== undefined
-    const showSkeleton = !isPrintMode && (isLoading || !ssrCompleted)
-    const showQuery = isPrintMode && query.length > 0
+    if (!isPrintMode) return <>Buat Pesanan</>
+    return <>Pesanan Apotek Aulia Farma ({today.toLocaleDateString("id-ID")})</>
+}
+
+// Below the title: when the recommendations were computed, or in the
+// printout, who the order is for.
+export function PurchaseOrderSubtitle(): React.ReactElement | null {
+    const hydrated = useHydrated()
+    const { isPrintMode } = usePrintMode()
+    const { computedAt, isLoading, error } = usePurchaseOrders()
+    const { query, supplier } = useFilteredPurchaseOrders()
+
+    if (isPrintMode) {
+        const recipient = supplier !== null ? supplierLabel(supplier) : query
+        return recipient ? (
+            <p className="text-sm text-muted-foreground">Kepada: {recipient}</p>
+        ) : null
+    }
+
+    if (!hydrated || isLoading) return <Skeleton className="h-5 w-[240px]" />
+    if (error || computedAt === undefined) return null
 
     return (
-        <div className="flex flex-row">
-            <div className="flex flex-col items-start">
-                <Title>
-                    Pesanan Apotek Aulia Farma (
-                    {today.toLocaleDateString("id-ID")})
-                </Title>
-                {showComputedAt && (
-                    <Subtitle>
-                        Dihitung pada: {computedAt.toLocaleString("id-ID")}
-                    </Subtitle>
-                )}
-                {showSkeleton && <Skeleton className="h-5 w-[200px]" />}
-                {showQuery && <Subtitle>Kepada: {query}</Subtitle>}
-            </div>
-        </div>
+        <p className="text-sm text-muted-foreground">
+            Rekomendasi dihitung pada {computedAt.toLocaleString("id-ID")}
+        </p>
     )
 }

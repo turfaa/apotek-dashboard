@@ -13,6 +13,7 @@ import { PurchaseOrderLetterEmployee } from "@/lib/api/purchase-order-letter"
 import { usePrintMode } from "@/lib/print-mode"
 import { useHydrated } from "@/lib/use-hydrated"
 import { PurchaseOrderLetterDialog } from "./purchase-order-letter-dialog"
+import { NO_SUPPLIER } from "@/lib/supplier-counts"
 import { useFilteredPurchaseOrders } from "./use-filtered-purchase-orders"
 
 export interface PurchaseOrderLetterButtonProps {
@@ -25,7 +26,7 @@ export default function PurchaseOrderLetterButton({
 }: PurchaseOrderLetterButtonProps): React.ReactElement {
     const hydrated = useHydrated()
     const { isPrintMode } = usePrintMode()
-    const { rows, query, isLoading } = useFilteredPurchaseOrders()
+    const { rows, query, supplier, isLoading } = useFilteredPurchaseOrders()
     const [open, setOpen] = useState(false)
 
     if (isPrintMode) {
@@ -38,7 +39,7 @@ export default function PurchaseOrderLetterButton({
     const button = (
         <Button disabled={disabled} onClick={() => setOpen(true)}>
             <FileText className="mr-2 h-4 w-4" />
-            Buat Surat Pesanan
+            Buat Surat Pesanan{hydrated && !isLoading && ` (${rows.length})`}
         </Button>
     )
 
@@ -56,7 +57,7 @@ export default function PurchaseOrderLetterButton({
                         </TooltipTrigger>
                         <TooltipContent>
                             Tidak ada obat yang ditampilkan. Ubah pencarian
-                            dulu.
+                            atau supplier dulu.
                         </TooltipContent>
                     </Tooltip>
                 </TooltipProvider>
@@ -68,7 +69,9 @@ export default function PurchaseOrderLetterButton({
                 open={open}
                 onOpenChange={setOpen}
                 rows={rows}
-                query={query}
+                // The chosen supplier, else the search, picks the letter's
+                // supplier.
+                query={supplier !== null && supplier !== NO_SUPPLIER ? supplier : query}
                 employeesPromise={employeesPromise}
             />
         </>
