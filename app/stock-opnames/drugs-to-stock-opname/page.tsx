@@ -43,7 +43,7 @@ export default function DrugsToStockOpname({
                 ]}
             >
                 <TabsContent value="sales-based">
-                    <div className="rounded-md border mt-4">
+                    <div className="mt-4 md:rounded-md md:border">
                         <Suspense
                             fallback={<DrugsToStockOpnameTableFallback />}
                         >
@@ -56,7 +56,7 @@ export default function DrugsToStockOpname({
                 </TabsContent>
 
                 <TabsContent value="conservative">
-                    <div className="rounded-md border mt-4">
+                    <div className="mt-4 md:rounded-md md:border">
                         <Suspense
                             fallback={<DrugsToStockOpnameTableFallback />}
                         >

@@ -1,14 +1,8 @@
 import { getCompactedStockOpnames } from "@/lib/api/stock-opname"
 import { rupiah } from "@/lib/rupiah"
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableFooter,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table"
+import { Table } from "@/cui/components"
+import { Table as TableType } from "@/cui/types"
+import { NoStockOpname } from "./summary-table"
 import { SearchParams } from "@/types/search-params"
 
 export default async function CompactedStockOpnameTable({
@@ -27,59 +21,46 @@ export default async function CompactedStockOpnameTable({
         0,
     )
 
+    const table: TableType = {
+        header: ["No", "Tanggal", "Nama Obat", "Perubahan Stok", "Selisih Stok", "Selisih HPP", "Selisih Harga Jual"],
+        align: ["left", "left", "left", "left", "right", "right", "right"],
+        rows: stockOpnames.map((row, index) => ({
+            id: String(index),
+            columns: [
+                index + 1,
+                row.date.toLocaleDateString("id-ID"),
+                row.drugName,
+                changesCell(row),
+                `${row.quantityDifference} ${row.unit}`,
+                rupiah.format(row.hppDifference),
+                rupiah.format(row.salePriceDifference),
+            ],
+        })),
+        footer: ["Total", "", "", "", "", rupiah.format(totalHppDifference), rupiah.format(totalSalePriceDifference)],
+    }
+
     return (
-        <Table>
-            <TableHeader>
-                <TableRow>
-                    <TableHead>No</TableHead>
-                    <TableHead>Tanggal</TableHead>
-                    <TableHead>Nama Obat</TableHead>
-                    <TableHead>Perubahan Stok</TableHead>
-                    <TableHead>Selisih Stok</TableHead>
-                    <TableHead>Selisih HPP</TableHead>
-                    <TableHead>Selisih Harga Jual</TableHead>
-                </TableRow>
-            </TableHeader>
+        <Table
+            table={table}
+            cardTitleColumn={2}
+            cardValueColumn={4}
+            empty={<NoStockOpname />}
+        />
+    )
+}
 
-            <TableBody>
-                {stockOpnames.map((row, index) => (
-                    <TableRow key={index}>
-                        <TableCell>{index + 1}</TableCell>
-                        <TableCell>
-                            {row.date.toLocaleDateString("id-ID")}
-                        </TableCell>
-                        <TableCell>{row.drugName}</TableCell>
-                        <TableCell className="flex flex-col items-start">
-                            {row.changes.map((change, changeIndex) => (
-                                <span key={changeIndex}>
-                                    {change.initialQuantity} {row.unit} {"->"}{" "}
-                                    {change.realQuantity} {row.unit} [
-                                    {change.batchCode}]{" "}
-                                </span>
-                            ))}
-                        </TableCell>
-                        <TableCell>
-                            {row.quantityDifference} {row.unit}
-                        </TableCell>
-                        <TableCell>
-                            {rupiah.format(row.hppDifference)}
-                        </TableCell>
-                        <TableCell>
-                            {rupiah.format(row.salePriceDifference)}
-                        </TableCell>
-                    </TableRow>
-                ))}
-            </TableBody>
-
-            <TableFooter>
-                <TableRow>
-                    <TableCell colSpan={5}>Total</TableCell>
-                    <TableCell>{rupiah.format(totalHppDifference)}</TableCell>
-                    <TableCell>
-                        {rupiah.format(totalSalePriceDifference)}
-                    </TableCell>
-                </TableRow>
-            </TableFooter>
-        </Table>
+function changesCell(row: {
+    unit: string
+    changes: { batchCode: string; initialQuantity: number; realQuantity: number }[]
+}): React.ReactNode {
+    return (
+        <span className="flex flex-col items-start">
+            {row.changes.map((change, changeIndex) => (
+                <span key={changeIndex}>
+                    {change.initialQuantity} {row.unit} {"->"}{" "}
+                    {change.realQuantity} {row.unit} [{change.batchCode}]
+                </span>
+            ))}
+        </span>
     )
 }

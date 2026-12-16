@@ -63,7 +63,7 @@ export default function StockOpnames({
                 ]}
             >
                 <TabsContent value="summary" className="mt-4">
-                    <div className="rounded-md border">
+                    <div className="md:rounded-md md:border">
                         <Suspense
                             fallback={<StockOpnameSummaryTableFallback />}
                         >
@@ -75,7 +75,7 @@ export default function StockOpnames({
                 </TabsContent>
 
                 <TabsContent value="compacted" className="mt-4">
-                    <div className="rounded-md border">
+                    <div className="md:rounded-md md:border">
                         <Suspense
                             fallback={<CompactedStockOpnameTableFallback />}
                         >
@@ -87,7 +87,7 @@ export default function StockOpnames({
                 </TabsContent>
 
                 <TabsContent value="details" className="mt-4">
-                    <div className="rounded-md border">
+                    <div className="md:rounded-md md:border">
                         <Suspense
                             fallback={<StockOpnamesReportTableFallback />}
                         >

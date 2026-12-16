@@ -11,6 +11,7 @@ import { SearchParams } from "@/types/search-params"
 import { HistoryFilters, HistoryFiltersFallback } from "./filters"
 import HistoryTable, { HistoryTableFallback } from "./table"
 import { PageHeader } from "@/components/page-header"
+import DateRangePicker from "@/components/date-range-picker"
 
 export const metadata: Metadata = {
     title: "Riwayat Surat Pesanan",
@@ -53,7 +54,9 @@ export default function PurchaseOrderLettersPage(
             <PageHeader
                 title="Riwayat Surat Pesanan"
                 description="Semua surat pesanan yang dibuat dari halaman Buat Pesanan."
-            />
+            >
+                <DateRangePicker defaultDateRangeType="Bulan ini" />
+            </PageHeader>
 
             <Suspense fallback={<HistoryFiltersFallback />}>
                 <HistoryFilters

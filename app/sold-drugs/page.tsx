@@ -30,7 +30,7 @@ export default function SoldDrugs(props: {
 
             <SearchButton />
 
-            <div className="rounded-md border mt-4">
+            <div className="mt-4 md:rounded-md md:border">
                 <Suspense fallback={<SoldDrugsTableFallback />}>
                     <SoldDrugsTable drugsPromise={drugsPromise} />
                 </Suspense>

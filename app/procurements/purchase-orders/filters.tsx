@@ -1,9 +1,9 @@
 "use client"
 
+import { ListFilters } from "@/components/list-filters"
 import { ChangeEvent, use, useTransition } from "react"
 import { parseAsInteger, parseAsString, useQueryStates } from "nuqs"
 import Loading from "@/components/loading"
-import { DateRangePicker } from "@/components/date-range-picker/date-range-picker"
 import {
     SupplierCombobox,
     SupplierOption,
@@ -68,32 +68,34 @@ export function HistoryFilters({
         setFilters({ ...update, page: null })
 
     return (
-        <div
+        <ListFilters
             key={resetCount}
-            className="mb-4 flex flex-wrap items-end gap-3"
+            className="mb-4"
+            activeCount={
+                [filters.supplier, filters.template, parseStatus(filters.status), filters.creator].filter(
+                    (value) => value !== null && value !== undefined,
+                ).length
+            }
+            search={
+                <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="sp-search">Cari</Label>
+                    <Input
+                        id="sp-search"
+                        placeholder="Nomor SP atau nama obat…"
+                        defaultValue={filters.query ?? ""}
+                        onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                            setFilters(
+                                {
+                                    query: event.target.value.trim() || null,
+                                    page: null,
+                                },
+                                { throttleMs: 500 },
+                            )
+                        }
+                    />
+                </div>
+            }
         >
-            <div className="flex min-w-[220px] flex-[1_1_260px] flex-col gap-1.5">
-                <Label htmlFor="sp-search">Cari</Label>
-                <Input
-                    id="sp-search"
-                    placeholder="Nomor SP atau nama obat…"
-                    defaultValue={filters.query ?? ""}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                        setFilters(
-                            {
-                                query: event.target.value.trim() || null,
-                                page: null,
-                            },
-                            { throttleMs: 500 },
-                        )
-                    }
-                />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-                <Label>Tanggal</Label>
-                <DateRangePicker defaultDateRangeType="Bulan ini" />
-            </div>
 
             <div className="flex w-full flex-col gap-1.5 sm:w-[220px]">
                 <Label htmlFor="sp-supplier">Supplier</Label>
@@ -178,7 +180,7 @@ export function HistoryFilters({
                 </Button>
                 {(isPending || isResetting) && <Loading />}
             </div>
-        </div>
+        </ListFilters>
     )
 }
 

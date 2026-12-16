@@ -26,7 +26,7 @@ export default async function TokensPage(): Promise<React.ReactElement> {
                 }
             />
 
-            <div className="rounded-md border">
+            <div className="md:rounded-md md:border">
                 <Suspense fallback={<TokensTableFallback />}>
                     <TokensTable />
                 </Suspense>

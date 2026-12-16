@@ -2,15 +2,9 @@
 
 import { SoldDrug } from "@/lib/api/sold-drug"
 import { rupiah } from "@/lib/rupiah"
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableFooter,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table"
+import { Table } from "@/cui/components"
+import { Table as TableType } from "@/cui/types"
+import { EmptyState } from "@/components/empty-state"
 import { useMemo, use } from "react"
 import { useDebounce } from "use-debounce"
 import useSearch from "@/lib/search-hook"
@@ -52,38 +46,39 @@ export default function SoldDrugsTable({
         0,
     )
 
+    const table: TableType = {
+        header: ["No", "Nama Obat", "Pabrik", "Terjual", "Total Harga"],
+        align: ["left", "left", "left", "right", "right"],
+        rows: filteredDrugs.map((drug, index) => ({
+            id: drug.drug.vmedisCode || String(index),
+            columns: [
+                index + 1,
+                drug.drug.name,
+                drug.drug.manufacturer,
+                `${drug.occurrences.toLocaleString("id-ID")} Kali`,
+                rupiah.format(drug.totalAmount),
+            ],
+        })),
+        footer: ["Total", "", "", "", rupiah.format(totalPrice)],
+    }
+
     return (
-        <Table>
-            <TableHeader>
-                <TableRow>
-                    <TableHead>No</TableHead>
-                    <TableHead>Nama Obat</TableHead>
-                    <TableHead>Pabrik</TableHead>
-                    <TableHead>Terjual</TableHead>
-                    <TableHead>Total Harga</TableHead>
-                </TableRow>
-            </TableHeader>
-
-            <TableBody>
-                {filteredDrugs.map((drug, index) => (
-                    <TableRow key={index}>
-                        <TableHead>{index + 1}</TableHead>
-                        <TableCell>{drug.drug.name}</TableCell>
-                        <TableCell>{drug.drug.manufacturer}</TableCell>
-                        <TableCell>
-                            {drug.occurrences.toLocaleString("id-ID")} Kali
-                        </TableCell>
-                        <TableCell>{rupiah.format(drug.totalAmount)}</TableCell>
-                    </TableRow>
-                ))}
-            </TableBody>
-
-            <TableFooter>
-                <TableRow>
-                    <TableCell colSpan={4}>Total</TableCell>
-                    <TableCell>{rupiah.format(totalPrice)}</TableCell>
-                </TableRow>
-            </TableFooter>
-        </Table>
+        <Table
+            table={table}
+            empty={
+                <EmptyState
+                    title={
+                        debouncedQuery.length >= 3
+                            ? "Tidak ada obat yang cocok"
+                            : "Tidak ada obat terjual pada rentang ini"
+                    }
+                    description={
+                        debouncedQuery.length >= 3
+                            ? "Ubah pencarian, atau pilih rentang tanggal lain."
+                            : "Pilih rentang tanggal lain."
+                    }
+                />
+            }
+        />
     )
 }

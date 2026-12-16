@@ -47,7 +47,7 @@ export default async function RejectedDrugsPage(
                 </div>
             </div>
 
-            <div className="rounded-md border">
+            <div className="md:rounded-md md:border">
                 <Suspense fallback={<RejectedDrugsTableFallback />}>
                     <RejectedDrugsTable searchParams={props.searchParams} />
                 </Suspense>

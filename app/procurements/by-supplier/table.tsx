@@ -1,5 +1,6 @@
 import React from "react"
 import { Table } from "@/cui/components"
+import { EmptyState } from "@/components/empty-state"
 import { auth } from "@/lib/auth"
 import { getSupplierProcurementRecaps } from "@/lib/api/supplier-procurement-recap"
 import { SearchParams } from "@/types/search-params"
@@ -26,7 +27,17 @@ export default async function SupplierProcurementRecapsTable(
             getSupplierProcurementRecaps(params.from, params.until, session),
     )
 
-    return <Table table={data} />
+    return (
+        <Table
+            table={data}
+            empty={
+                <EmptyState
+                    title="Tidak ada pembelian pada rentang ini"
+                    description="Pilih rentang tanggal lain."
+                />
+            }
+        />
+    )
 }
 
 export function SupplierProcurementRecapsTableFallback(): React.ReactElement {

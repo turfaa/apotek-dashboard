@@ -1,6 +1,7 @@
 import React from "react"
 import Link from "next/link"
 import { Table } from "@/cui/components"
+import { EmptyState } from "@/components/empty-state"
 import { auth } from "@/lib/auth"
 import { getShifts } from "@/lib/api/shift"
 import { SearchParams } from "@/types/search-params"
@@ -36,6 +37,12 @@ export default async function ShiftsTable(
     return (
         <Table
             table={data}
+            empty={
+                <EmptyState
+                    title="Tidak ada shift pada rentang ini"
+                    description="Pilih rentang tanggal lain, atau tekan Ambil Data Terbaru untuk mengambil shift dari Vmedis."
+                />
+            }
             rowActions={[
                 (id) => (
                     <Link
@@ -46,7 +53,11 @@ export default async function ShiftsTable(
                         <TooltipProvider>
                             <Tooltip>
                                 <TooltipTrigger asChild>
-                                    <Button variant="ghost" size="icon">
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label="Cetak shift"
+                                    >
                                         <PrinterIcon />
                                     </Button>
                                 </TooltipTrigger>

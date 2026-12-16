@@ -55,7 +55,58 @@ export function HistoryTableClient({
 
     return (
         <>
-            <div className="overflow-x-auto rounded-md border">
+            <ul className="flex flex-col gap-2 md:hidden">
+                {purchaseOrders.map((po) => (
+                    <li key={po.id} className="rounded-lg border p-3">
+                        <div className="flex items-start justify-between gap-3">
+                            <button
+                                type="button"
+                                className="min-w-0 break-all text-left font-medium text-link underline-offset-4 hover:underline"
+                                onClick={() => setDetailOf(po)}
+                            >
+                                {po.number}
+                            </button>
+                            <StatusBadge cancelled={isCancelled(po)} />
+                        </div>
+                        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                            <dt className="text-muted-foreground">Tanggal</dt>
+                            <dd>{formatCreatedAt(po.createdAt)}</dd>
+                            <dt className="text-muted-foreground">Supplier</dt>
+                            <dd>{po.supplier.name}</dd>
+                            <dt className="text-muted-foreground">Template</dt>
+                            <dd>{po.templateName}</dd>
+                            <dt className="text-muted-foreground">Jumlah Obat</dt>
+                            <dd className="tabular-nums">{po.itemCount}</dd>
+                            <dt className="text-muted-foreground">TTD APJ</dt>
+                            <dd>
+                                <SignatureBadge signed={po.includePharmacistSignature} />
+                            </dd>
+                            <dt className="text-muted-foreground">Dibuat oleh</dt>
+                            <dd>{po.createdByEmployee.name}</dd>
+                        </dl>
+                        <div className="mt-2 flex flex-wrap justify-end gap-1">
+                            <Button variant="ghost" size="sm" onClick={() => setDuplicateOf(po)}>
+                                <Copy className="mr-1.5 h-3.5 w-3.5" />
+                                Duplikat
+                            </Button>
+                            <DownloadButton id={po.id} number={po.number} size="sm" />
+                            {!isCancelled(po) && (
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-destructive hover:text-destructive"
+                                    onClick={() => setCancelOf(po)}
+                                >
+                                    <Ban className="mr-1.5 h-3.5 w-3.5" />
+                                    Batalkan
+                                </Button>
+                            )}
+                        </div>
+                    </li>
+                ))}
+            </ul>
+
+            <div className="hidden overflow-x-auto rounded-md border md:block">
                 <Table className="min-w-[1120px]">
                     <TableHeader>
                         <TableRow>

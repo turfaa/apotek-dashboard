@@ -21,7 +21,7 @@ export default async function LastDrugSales(props: {
                 <DrugSelector />
             </PageHeader>
 
-            <div className="rounded-md border">
+            <div className="md:rounded-md md:border">
                 <Suspense fallback={<LastDrugSalesTableFallback />}>
                     <LastDrugSalesTable searchParams={props.searchParams} />
                 </Suspense>

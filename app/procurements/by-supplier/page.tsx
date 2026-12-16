@@ -24,7 +24,7 @@ export default function SupplierProcurementRecaps(props: {
                 <DateRangePicker />
             </PageHeader>
 
-            <div className="rounded-md border">
+            <div className="md:rounded-md md:border">
                 <Suspense fallback={<SupplierProcurementRecapsTableFallback />}>
                     <SupplierProcurementRecapsTable
                         searchParams={props.searchParams}

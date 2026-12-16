@@ -32,7 +32,7 @@ export default async function Shifts(
 
             <FetchingAlert />
 
-            <div className="rounded-md border mt-4">
+            <div className="mt-4 md:rounded-md md:border">
                 <Suspense fallback={<ShiftsTableFallback />}>
                     <ShiftsTable searchParams={props.searchParams} />
                 </Suspense>

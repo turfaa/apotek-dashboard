@@ -3,9 +3,11 @@
 import { useState } from "react"
 import Link from "next/link"
 import { parseAsInteger, parseAsString, useQueryStates } from "nuqs"
-import { ArrowLeft, Download, Loader2 } from "lucide-react"
+import { Download, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { EmptyState } from "@/components/empty-state"
+import { ListFilters } from "@/components/list-filters"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -78,18 +80,30 @@ export function DebtPaymentHistoryClient(): React.ReactElement {
 
     const pages = data ? Math.max(1, Math.ceil(data.total / pageSize)) : 1
     const hasFilters = Boolean(params.from || params.to || params.creator || params.q)
+    const resetFilters = () => void setParams({ from: null, to: null, creator: null, q: null, page: null })
 
     return (
         <div className="flex flex-col gap-4">
-            <div>
-                <Button variant="outline" asChild>
-                    <Link href="/procurements/debt-payments">
-                        <ArrowLeft /> Pembayaran Hutang
-                    </Link>
-                </Button>
-            </div>
-
-            <div className="flex flex-wrap items-end gap-3">
+            <ListFilters
+                activeCount={[params.from, params.to, params.creator].filter(Boolean).length}
+                search={
+                    <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="file-q">Cari</Label>
+                        <Input
+                            id="file-q"
+                            placeholder="Nama file, supplier, atau nomor faktur…"
+                            defaultValue={params.q ?? ""}
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter") setFilter({ q: e.currentTarget.value.trim() || null })
+                            }}
+                            onBlur={(e) => {
+                                const q = e.target.value.trim() || null
+                                if (q !== params.q) setFilter({ q })
+                            }}
+                        />
+                    </div>
+                }
+            >
                 <div className="flex flex-col gap-1.5">
                     <Label htmlFor="file-from">Dibuat dari</Label>
                     <Input
@@ -97,7 +111,7 @@ export function DebtPaymentHistoryClient(): React.ReactElement {
                         type="date"
                         value={params.from ?? ""}
                         onChange={(e) => setFilter({ from: e.target.value || null })}
-                        className="w-[170px]"
+                        className="w-full md:w-[170px]"
                     />
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -107,7 +121,7 @@ export function DebtPaymentHistoryClient(): React.ReactElement {
                         type="date"
                         value={params.to ?? ""}
                         onChange={(e) => setFilter({ to: e.target.value || null })}
-                        className="w-[170px]"
+                        className="w-full md:w-[170px]"
                     />
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -116,7 +130,7 @@ export function DebtPaymentHistoryClient(): React.ReactElement {
                         value={params.creator ?? anyone}
                         onValueChange={(v) => setFilter({ creator: v === anyone ? null : v })}
                     >
-                        <SelectTrigger id="file-creator" className="w-[240px]">
+                        <SelectTrigger id="file-creator" className="w-full md:w-[240px]">
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -129,45 +143,89 @@ export function DebtPaymentHistoryClient(): React.ReactElement {
                         </SelectContent>
                     </Select>
                 </div>
-                <div className="flex min-w-[220px] flex-[1_1_260px] flex-col gap-1.5">
-                    <Label htmlFor="file-q">Cari</Label>
-                    <Input
-                        id="file-q"
-                        placeholder="Nama file, supplier, atau nomor faktur…"
-                        defaultValue={params.q ?? ""}
-                        onKeyDown={(e) => {
-                            if (e.key === "Enter") setFilter({ q: e.currentTarget.value.trim() || null })
-                        }}
-                        onBlur={(e) => {
-                            const q = e.target.value.trim() || null
-                            if (q !== params.q) setFilter({ q })
-                        }}
-                    />
-                </div>
                 {hasFilters && (
                     <Button
                         variant="ghost"
-                        onClick={() => void setParams({ from: null, to: null, creator: null, q: null, page: null })}
+                        onClick={resetFilters}
                     >
-                        Hapus filter
+                        Reset filter
                     </Button>
                 )}
-            </div>
+            </ListFilters>
 
             {error ? (
-                <Alert variant="destructive">
-                    <AlertDescription className="flex flex-col items-start gap-3">
-                        Gagal memuat riwayat file.
+                <EmptyState
+                    tone="error"
+                    className="rounded-lg border"
+                    title="Gagal memuat riwayat file"
+                    description="Periksa koneksi, lalu coba lagi."
+                    action={
                         <Button size="sm" variant="outline" onClick={() => void mutate()}>
                             Coba lagi
                         </Button>
-                    </AlertDescription>
-                </Alert>
+                    }
+                />
             ) : isLoading || !data ? (
                 <Skeleton className="h-[320px] w-full" />
+            ) : data.files.length === 0 ? (
+                <EmptyState
+                    className="rounded-lg border"
+                    title={hasFilters ? "Tidak ada file yang cocok dengan filter" : "Belum ada file yang dibuat"}
+                    description={
+                        hasFilters
+                            ? "Ubah pencarian atau tanggal, atau hapus filter."
+                            : "File dibuat dari halaman Pembayaran Hutang."
+                    }
+                    action={
+                        hasFilters ? (
+                            <Button size="sm" variant="outline" onClick={resetFilters}>
+                                Reset filter
+                            </Button>
+                        ) : (
+                            <Button size="sm" variant="outline" asChild>
+                                <Link href="/procurements/debt-payments">Buka Pembayaran Hutang</Link>
+                            </Button>
+                        )
+                    }
+                />
             ) : (
                 <div className={isValidating ? "opacity-60" : undefined}>
-                    <div className="overflow-x-auto rounded-lg border">
+                    <ul className="flex flex-col gap-2 md:hidden">
+                        {data.files.map((f) => (
+                            <li key={f.id} className="rounded-lg border p-3">
+                                <div className="flex items-start justify-between gap-3">
+                                    <button
+                                        type="button"
+                                        className="min-w-0 break-all text-left font-medium text-link underline-offset-4 hover:underline"
+                                        onClick={() => void setParams({ file: f.id })}
+                                    >
+                                        {f.filename}
+                                    </button>
+                                    <span className="shrink-0 font-semibold tabular-nums">
+                                        {rupiah.format(Number(f.total), rupiahFormat)}
+                                    </span>
+                                </div>
+                                <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                                    <dt className="text-muted-foreground">Dibuat</dt>
+                                    <dd>{formatDateTime(f.createdAt)}</dd>
+                                    <dt className="text-muted-foreground">Tanggal transfer</dt>
+                                    <dd>{formatDate(f.valueDate)}</dd>
+                                    <dt className="text-muted-foreground">Transfer</dt>
+                                    <dd>
+                                        {f.transferCount} · {f.invoiceCount} faktur
+                                    </dd>
+                                    <dt className="text-muted-foreground">Penerima</dt>
+                                    <dd className="min-w-0 break-words">{f.payees.join(", ")}</dd>
+                                    <dt className="text-muted-foreground">Dibuat oleh</dt>
+                                    <dd className="min-w-0 break-all">{f.createdByEmail}</dd>
+                                </dl>
+                                <div className="mt-2 flex justify-end">
+                                    <DownloadButton fileId={f.id} />
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                    <div className="hidden overflow-x-auto rounded-lg border md:block">
                         <Table className="min-w-[860px]">
                             <TableHeader>
                                 <TableRow>
@@ -181,13 +239,6 @@ export function DebtPaymentHistoryClient(): React.ReactElement {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {data.files.length === 0 && (
-                                    <TableRow>
-                                        <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
-                                            {hasFilters ? "Tidak ada file yang cocok dengan filter." : "Belum ada file yang dibuat."}
-                                        </TableCell>
-                                    </TableRow>
-                                )}
                                 {data.files.map((f) => (
                                     <TableRow key={f.id}>
                                         <TableCell className="whitespace-nowrap">
@@ -225,7 +276,7 @@ export function DebtPaymentHistoryClient(): React.ReactElement {
                         </Table>
                     </div>
                     {pages > 1 && (
-                        <div className="mt-3 flex items-center justify-end gap-3 text-sm">
+                        <div className="mt-3 flex flex-wrap items-center justify-end gap-3 text-sm">
                             <span className="text-muted-foreground">
                                 Halaman {page} dari {pages} · {data.total} file
                             </span>

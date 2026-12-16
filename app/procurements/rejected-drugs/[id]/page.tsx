@@ -44,7 +44,7 @@ export default async function RejectedDrugDetailPage(
                 }
             />
 
-            <div className="rounded-md border">
+            <div className="md:rounded-md md:border">
                 <Suspense fallback={<RejectedDrugDetailFallback />}>
                     <RejectedDrugDetail id={id} />
                 </Suspense>

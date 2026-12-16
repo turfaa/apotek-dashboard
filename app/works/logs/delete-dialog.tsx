@@ -56,6 +56,7 @@ export function DeleteWorkLogDialog({
                     variant="ghost"
                     size="icon"
                     className="cursor-pointer text-destructive"
+                    aria-label="Hapus laporan"
                 >
                     <Trash2 className="h-4 w-4" />
                 </Button>
