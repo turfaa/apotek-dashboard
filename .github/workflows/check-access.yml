@@ -1,4 +1,4 @@
-name: Check page access rules
+name: Check page access rules and tests
 
 on:
   pull_request:
@@ -24,3 +24,49 @@ jobs:
 
       - name: Every page has an access rule
         run: npm run check:access
+
+      - name: Unit tests
+        run: npm test
+
+  browser-tests:
+    runs-on: ubuntu-latest
+    env:
+      VMEDIS_PROXY_URL: http://127.0.0.1:4010/vmedis/api
+      HRIS_PROXY_URL: http://127.0.0.1:4010/hris/api
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Start the stub API
+        run: |
+          node scripts/stub-api/server.mjs > stub-api.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:4010/vmedis/api/v1/drugs > /dev/null && exit 0
+            sleep 1
+          done
+          exit 1
+
+      - name: Build against the stub API
+        run: npm run build
+
+      - name: Browser tests
+        run: npm run test:e2e
+
+      - name: Upload traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces
+          path: test-results/
