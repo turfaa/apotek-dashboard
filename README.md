@@ -35,13 +35,15 @@ A modern, full-featured pharmacy management dashboard with integrated HR capabil
 
 ## Screenshots
 
-What an **ADMIN** sees. The data is fake: it comes from the stub API (`npm run stub-api`).
+What an **ADMIN** sees, with the sidebar. The data is fake: it comes from the stub API (`npm run stub-api`).
 
 ### Pharmacy
 
-| Sales summary (`/`) | Sold drugs (`/sold-drugs`) |
+| Sales summary (`/`) | Price list (`/price-list`) |
 | --- | --- |
-| ![Sales summary](docs/screenshots/home.png) | ![Sold drugs](docs/screenshots/sold-drugs.png) |
+| ![Sales summary](docs/screenshots/home.png) | ![Price list](docs/screenshots/price-list.png) |
+| **Purchase order** (`/procurements/purchase-order`) | **Sold drugs** (`/sold-drugs`) |
+| ![Purchase order](docs/screenshots/purchase-order.png) | ![Sold drugs](docs/screenshots/sold-drugs.png) |
 | **Purchases by supplier** (`/procurements/by-supplier`) | **Stock opname report** (`/stock-opnames`) |
 | ![Purchases by supplier](docs/screenshots/procurements-by-supplier.png) | ![Stock opname report](docs/screenshots/stock-opnames.png) |
 
