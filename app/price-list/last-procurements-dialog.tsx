@@ -21,11 +21,13 @@ const DEFAULT_DRUG_PROCUREMENTS_LIMIT = 5
 
 interface LastProcurementsDialogProps {
     drugCode: string
+    drugName: string
     session: Session | null
 }
 
 export default function LastProcurementsDialog({
     drugCode,
+    drugName,
     session,
 }: LastProcurementsDialogProps): React.ReactElement {
     const [isOpen, setIsOpen] = useState(false)
@@ -41,15 +43,17 @@ export default function LastProcurementsDialog({
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <Button variant="link" className="self-start p-0">
-                    <Subtitle className="cursor-pointer hover:underline">
-                        Lihat harga pembelian obat terakhir
-                    </Subtitle>
+                <Button
+                    variant="link"
+                    className="h-auto p-0 text-link"
+                    aria-label={`Harga pembelian terakhir: ${drugName}`}
+                >
+                    Beli
                 </Button>
             </DialogTrigger>
             <DialogContent className="max-w-4xl">
                 <DialogHeader>
-                    <DialogTitle>Pembelian Obat Terakhir</DialogTitle>
+                    <DialogTitle>Pembelian Obat Terakhir: {drugName}</DialogTitle>
                 </DialogHeader>
                 <div className="rounded-md border">
                     <Suspense fallback={<Loading />}>

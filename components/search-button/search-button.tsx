@@ -27,6 +27,7 @@ export function SearchButton({
         <Input
             className={className}
             placeholder={placeholder ?? "Cari obat..."}
+            aria-label={placeholder ?? "Cari obat"}
             onChange={(event: ChangeEvent<HTMLInputElement>) =>
                 setQuery(event.target.value)
             }

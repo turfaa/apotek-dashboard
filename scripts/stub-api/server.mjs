@@ -102,6 +102,39 @@ const drugsV2 = (role) => drugsV1.map((d) => {
     return { vmedisCode: d.vmedisCode, name: d.name, sections }
 })
 
+// Only on Daftar Harga, so the other pages' fixtures stay as they were.
+const outOfStockDrug = {
+    vmedisCode: "OBH100",
+    name: "Obat Batuk Hitam 100 ml",
+    minimumStock: "3 Botol",
+    units: [{ unit: "Botol", unitOrder: 1, priceOne: 15000, priceTwo: 14000, priceThree: 13500 }],
+    stocks: [],
+}
+const priceListDrugs = [...drugsV1, outOfStockDrug]
+
+// Like GET /v2/drugs?format=columns in drug/handler_v2.go: the backend
+// decides which price columns and details each role gets.
+const drugColumns = (role) => {
+    const staff = role === "admin" || role === "staff"
+    const columns = [["Harga Normal", "priceOne"]]
+    if (staff || role === "reseller") columns.push(["Harga Diskon", "priceTwo"])
+    if (staff) columns.push(["Harga Resep", "priceThree"])
+    return {
+        priceColumns: columns.map(([title]) => title),
+        drugs: priceListDrugs.map((d) => ({
+            vmedisCode: d.vmedisCode,
+            name: d.name,
+            prices: d.units.map((u) => ({
+                unit: u.unit,
+                unitDetail: u.parentUnit ? `isi ${u.conversionToParentUnit} ${u.parentUnit}` : "",
+                values: columns.map(([, key]) => rupiah(u[key])),
+            })),
+            stock: d.stocks.length ? { text: d.stocks.join(" "), tone: "normal" } : { text: "Stok habis", tone: "danger" },
+            details: staff ? [{ label: "Stok Minimum", value: d.minimumStock }, { label: "Kode Obat Vmedis", value: d.vmedisCode }] : [],
+        })),
+    }
+}
+
 const employees = [
     { id: 1, name: "Andi", shiftFee: "75000", showInAttendances: true, isActive: true },
     { id: 2, name: "Budi", shiftFee: "70000", showInAttendances: true, isActive: true },
@@ -1237,7 +1270,9 @@ const vmedis = [
         return { email, role: body?.email ? roleOfEmail(email) : "admin" }
     }],
     ["GET", /^\/v1\/drugs$/, () => ({ drugs: drugsV1 })],
-    ["GET", /^\/v2\/drugs$/, (_m, _b, _q, headers) => ({ drugs: drugsV2(roleOfEmail(headers["x-email"])) })],
+    ["GET", /^\/v2\/drugs$/, (_m, _b, q, headers) => q.get("format") === "columns"
+        ? drugColumns(roleOfEmail(headers["x-email"]))
+        : { drugs: drugsV2(roleOfEmail(headers["x-email"])) }],
     ["GET", /^\/v1\/drugs\/to-stock-opname\/?$/, () => ({ drugs: drugsV1 })],
     ["GET", /^\/v1\/sales\/statistics$/, salesStatistics],
     ["GET", /^\/v1\/sales\/drugs$/, () => ({ drugs: drugsV1.map((drug, i) => ({ drug, occurrences: 3 + i, totalAmount: 50000 * (i + 1) })) })],

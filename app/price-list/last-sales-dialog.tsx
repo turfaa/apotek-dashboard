@@ -21,11 +21,13 @@ const DEFAULT_DRUG_SALES_LIMIT = 5
 
 interface LastSalesDialogProps {
     drugCode: string
+    drugName: string
     session: Session | null
 }
 
 export default function LastSalesDialog({
     drugCode,
+    drugName,
     session,
 }: LastSalesDialogProps): React.ReactElement {
     const [isOpen, setIsOpen] = useState(false)
@@ -37,15 +39,17 @@ export default function LastSalesDialog({
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <Button variant="link" className="self-start p-0">
-                    <Subtitle className="cursor-pointer hover:underline">
-                        Lihat harga penjualan obat terakhir
-                    </Subtitle>
+                <Button
+                    variant="link"
+                    className="h-auto p-0 text-link"
+                    aria-label={`Harga penjualan terakhir: ${drugName}`}
+                >
+                    Jual
                 </Button>
             </DialogTrigger>
             <DialogContent className="max-w-4xl">
                 <DialogHeader>
-                    <DialogTitle>Penjualan Obat Terakhir</DialogTitle>
+                    <DialogTitle>Penjualan Obat Terakhir: {drugName}</DialogTitle>
                 </DialogHeader>
                 <div className="rounded-md border">
                     <Suspense fallback={<Loading />}>
