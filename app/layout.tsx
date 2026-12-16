@@ -1,10 +1,9 @@
 import "@/app/globals.css"
-import Nav from "@/app/nav"
-import NavbarFallback from "@/app/navbar-fallback"
+import AppShell from "@/app/app-shell"
 import { GeistSans } from "geist/font/sans"
 import { Toaster } from "@/components/ui/sonner"
 import type { Metadata, Viewport } from "next"
-import React, { Suspense } from "react"
+import React from "react"
 import { NuqsAdapter } from "nuqs/adapters/next/app"
 
 // export const fetchCache = 'default-cache'
@@ -53,13 +52,14 @@ export default function RootLayout({
     children: React.ReactNode
 }) {
     return (
-        <html lang="en" className="h-full">
+        <html lang="id" className="h-full">
             <body className={GeistSans.className}>
-                <Suspense fallback={<NavbarFallback />}>
-                    <Nav />
-                </Suspense>
-
-                <NuqsAdapter>{children}</NuqsAdapter>
+                <NuqsAdapter>
+                    {/* Not in a Suspense boundary: reading the session is quick,
+                        the first paint is then always the right frame (FR-10),
+                        and pages keep real redirect and 404 statuses. */}
+                    <AppShell>{children}</AppShell>
+                </NuqsAdapter>
                 <Toaster closeButton />
             </body>
         </html>

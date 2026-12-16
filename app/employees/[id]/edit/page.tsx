@@ -5,6 +5,7 @@ import { getBankAccount } from "@/lib/api/salary"
 import { Role } from "@/lib/api/auth"
 import { requireRole } from "@/lib/require-role"
 import { EditEmployeeForm } from "./form"
+import { PageHeader } from "@/components/page-header"
 
 export const metadata: Metadata = {
     title: "Edit Karyawan",
@@ -32,14 +33,11 @@ export default async function EditEmployeePage({
 
     return (
         <main className="p-4 md:p-10 mx-auto max-w-7xl">
-            <div className="mb-6">
-                <h2 className="text-3xl font-bold tracking-tight">
-                    Edit Karyawan
-                </h2>
-                <p className="text-muted-foreground">
-                    Ubah data karyawan, gaji per shift dan rekening bank mereka.
-                </p>
-            </div>
+            <PageHeader
+                title="Edit Karyawan"
+                description="Ubah data karyawan, gaji per shift dan rekening bank mereka."
+                back={{ href: "/employees", label: "Data Karyawan" }}
+            />
             <div className="max-w-2xl">
                 <EditEmployeeForm employee={employee} bankAccount={bankAccount} />
             </div>

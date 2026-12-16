@@ -2,6 +2,7 @@ import { Metadata } from "next"
 import { AttendanceTypeForm } from "./form"
 import { auth } from "@/lib/auth"
 import { use } from "react"
+import { PageHeader } from "@/components/page-header"
 
 export const metadata: Metadata = {
     title: "Tambah Jenis Kehadiran",
@@ -13,14 +14,11 @@ export default function NewAttendanceTypePage() {
 
     return (
         <main className="p-4 md:p-10 mx-auto max-w-7xl">
-            <div className="mb-6">
-                <h2 className="text-3xl font-bold tracking-tight">
-                    Tambah Jenis Kehadiran
-                </h2>
-                <p className="text-muted-foreground">
-                    Buat jenis kehadiran baru dan atur tipe pembayarannya.
-                </p>
-            </div>
+            <PageHeader
+                title="Tambah Jenis Kehadiran"
+                description="Buat jenis kehadiran baru dan atur tipe pembayarannya."
+                back={{ href: "/attendances/types", label: "Jenis Kehadiran" }}
+            />
             <div className="max-w-2xl">
                 <AttendanceTypeForm session={session} />
             </div>

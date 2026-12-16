@@ -2,8 +2,8 @@ import { Role } from "@/lib/api/auth"
 import { requireRole } from "@/lib/require-role"
 import { getEmployees } from "@/lib/api/employee"
 import { SalaryPageClient } from "./salary-page-client"
-import { Title, Subtitle } from "@/components/typography"
 import { Metadata } from "next"
+import { PageHeader } from "@/components/page-header"
 
 export const metadata: Metadata = {
     title: "Kalkulator Gaji",
@@ -41,12 +41,10 @@ export default async function SalaryCalculatorPage({
 
     return (
         <main className="p-4 md:p-10 mx-auto max-w-7xl">
-            <div className="mb-6">
-                <Title>Kalkulator Gaji</Title>
-                <Subtitle>
-                    Hitung gaji bulanan karyawan di sini.
-                </Subtitle>
-            </div>
+            <PageHeader
+                title="Kalkulator Gaji"
+                description="Hitung gaji bulanan karyawan di sini."
+            />
 
             <SalaryPageClient
                 employeesPromise={employeesPromise}

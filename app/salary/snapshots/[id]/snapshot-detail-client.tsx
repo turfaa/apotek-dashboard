@@ -7,7 +7,7 @@ import { useSalarySnapshotJournal } from "@/lib/api/hooks"
 import { Session } from "next-auth"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { ArrowLeft, BookCheck, RotateCcw, Trash2 } from "lucide-react"
+import { BookCheck, RotateCcw, Trash2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { format } from "date-fns"
 import { id } from "date-fns/locale"
@@ -18,6 +18,7 @@ import { SlipPdfButton } from "../slip-download"
 import { DeleteSnapshotDialog } from "../delete-snapshot-dialog"
 import { JournalSection, JournalStatusBadge } from "../journal"
 import { PostJournalDialog } from "../post-journal-dialog"
+import { PageHeader } from "@/components/page-header"
 
 interface SnapshotDetailClientProps {
     snapshotPromise: Promise<SalarySnapshot>
@@ -49,10 +50,6 @@ export function SnapshotDetailClient({
     const monthDate = new Date(snapshot.month + "-01")
     const monthDisplay = format(monthDate, "MMMM yyyy", { locale: id })
 
-    const handleGoBack = () => {
-        router.back()
-    }
-
     const handleDelete = async () => {
         setDeleting(true)
         try {
@@ -73,36 +70,32 @@ export function SnapshotDetailClient({
     return (
         <div className="space-y-6">
             {!isPrintMode && (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <div className="flex flex-wrap items-center gap-2.5">
-                            <h2 className="text-lg font-semibold">
-                                Snapshot Gaji - {employeeName}
-                            </h2>
+                <PageHeader
+                    className="mb-0"
+                    title={
+                        <span className="flex flex-wrap items-center gap-2.5">
+                            Snapshot Gaji - {employeeName}
                             <JournalStatusBadge status={journalStatus} />
-                        </div>
-                        <p className="text-sm text-muted-foreground">
-                            Dibuat pada {format(snapshot.createdAt, "dd MMM yyyy 'pukul' HH:mm", { locale: id })}
-                        </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                        <SlipPdfButton snapshotID={snapshot.id} variant="label" />
-                        {journalStatus !== "posted" && (
-                            <Button onClick={() => setShowPostDialog(true)}>
-                                {journalStatus === "partial" ? <RotateCcw /> : <BookCheck />}
-                                {journalStatus === "partial" ? "Ulangi Posting" : "Posting ke Jurnal Vmedis"}
-                            </Button>
-                        )}
-                        <DeleteButton
-                            disabled={journalStatus !== "none"}
-                            onClick={() => setShowDeleteDialog(true)}
-                        />
-                        <Button variant="outline" onClick={handleGoBack}>
-                            <ArrowLeft className="h-4 w-4 mr-2" />
-                            Kembali ke Daftar
-                        </Button>
-                    </div>
-                </div>
+                        </span>
+                    }
+                    description={`Dibuat pada ${format(snapshot.createdAt, "dd MMM yyyy 'pukul' HH:mm", { locale: id })}`}
+                    back={{ href: `/salary/snapshots?month=${snapshot.month}`, label: "Snapshot Gaji" }}
+                    actions={
+                        <>
+                            <SlipPdfButton snapshotID={snapshot.id} variant="label" />
+                            {journalStatus !== "posted" && (
+                                <Button onClick={() => setShowPostDialog(true)}>
+                                    {journalStatus === "partial" ? <RotateCcw /> : <BookCheck />}
+                                    {journalStatus === "partial" ? "Ulangi Posting" : "Posting ke Jurnal Vmedis"}
+                                </Button>
+                            )}
+                            <DeleteButton
+                                disabled={journalStatus !== "none"}
+                                onClick={() => setShowDeleteDialog(true)}
+                            />
+                        </>
+                    }
+                />
             )}
 
             <SalaryCard

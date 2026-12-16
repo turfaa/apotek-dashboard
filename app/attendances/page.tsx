@@ -2,10 +2,10 @@ import { Metadata } from "next"
 import { getAttendanceTypes } from "@/lib/api/attendance"
 import { getEmployees } from "@/lib/api/employee"
 import { auth } from "@/lib/auth"
-import { Title, Subtitle } from "@/components/typography/v2"
 import { AttendanceTable } from "./index"
 import MonthPicker from "@/components/month-picker"
 import { use } from "react"
+import { PageHeader } from "@/components/page-header"
 
 export const metadata: Metadata = {
     title: "Kehadiran",
@@ -23,14 +23,12 @@ export default function AttendancesPage(): React.ReactElement {
 
     return (
         <main className="p-4 md:p-10 mx-auto max-w-7xl">
-            <div className="mb-6">
-                <Title>Kehadiran</Title>
-                <Subtitle>Kelola kehadiran karyawan di sini.</Subtitle>
-            </div>
-
-            <div className="mb-6">
+            <PageHeader
+                title="Kehadiran"
+                description="Kelola kehadiran karyawan di sini."
+            >
                 <MonthPicker />
-            </div>
+            </PageHeader>
 
             <div className="mb-4 p-4 bg-muted/30 rounded-lg">
                 <h3 className="font-medium mb-2">Petunjuk Penggunaan:</h3>

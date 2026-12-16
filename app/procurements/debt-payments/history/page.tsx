@@ -1,7 +1,7 @@
 import { Metadata } from "next"
-import { Subtitle, Title } from "@/components/typography/v2"
 import { RupiahFormatProvider } from "@/lib/rupiah-format-context"
 import { DebtPaymentHistoryClient } from "./history-page-client"
+import { PageHeader } from "@/components/page-header"
 
 export const metadata: Metadata = {
     title: "Riwayat File Pembayaran Hutang",
@@ -11,10 +11,11 @@ export const metadata: Metadata = {
 export default function DebtPaymentHistoryPage(): React.ReactElement {
     return (
         <main className="p-4 md:p-10 mx-auto max-w-7xl">
-            <div className="mb-6">
-                <Title>Riwayat File Pembayaran Hutang</Title>
-                <Subtitle>Setiap file tersimpan dan bisa diunduh ulang persis sama.</Subtitle>
-            </div>
+            <PageHeader
+                title="Riwayat File Pembayaran Hutang"
+                description="Setiap file tersimpan dan bisa diunduh ulang persis sama."
+                back={{ href: "/procurements/debt-payments", label: "Pembayaran Hutang" }}
+            />
             <RupiahFormatProvider>
                 <DebtPaymentHistoryClient />
             </RupiahFormatProvider>

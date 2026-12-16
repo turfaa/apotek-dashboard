@@ -1,6 +1,5 @@
 import { Metadata } from "next"
 import { Suspense } from "react"
-import { Subtitle, Title } from "@/components/typography/v2"
 import { auth } from "@/lib/auth"
 import {
     getPurchaseOrderLetterEmployees,
@@ -11,6 +10,7 @@ import { getSuppliers } from "@/lib/api/supplier"
 import { SearchParams } from "@/types/search-params"
 import { HistoryFilters, HistoryFiltersFallback } from "./filters"
 import HistoryTable, { HistoryTableFallback } from "./table"
+import { PageHeader } from "@/components/page-header"
 
 export const metadata: Metadata = {
     title: "Riwayat Surat Pesanan",
@@ -50,12 +50,10 @@ export default function PurchaseOrderLettersPage(
 
     return (
         <main className="p-4 md:p-10 mx-auto max-w-7xl">
-            <div className="mb-6">
-                <Title>Riwayat Surat Pesanan</Title>
-                <Subtitle>
-                    Semua surat pesanan yang dibuat dari halaman Buat Pesanan.
-                </Subtitle>
-            </div>
+            <PageHeader
+                title="Riwayat Surat Pesanan"
+                description="Semua surat pesanan yang dibuat dari halaman Buat Pesanan."
+            />
 
             <Suspense fallback={<HistoryFiltersFallback />}>
                 <HistoryFilters

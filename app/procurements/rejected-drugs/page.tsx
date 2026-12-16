@@ -1,6 +1,5 @@
 import { Metadata } from "next"
 import { Suspense } from "react"
-import { Title, Subtitle } from "@/components/typography/v2"
 import { SearchParams } from "@/types/search-params"
 import { auth } from "@/lib/auth"
 import { getRejectedDrugResolutions } from "@/lib/api/rejected-drug"
@@ -11,6 +10,7 @@ import {
 } from "./resolution-filter"
 import { CreateRejectedDrugDialog } from "./create-rejected-drug-dialog"
 import { SearchFilter } from "./search-filter"
+import { PageHeader } from "@/components/page-header"
 
 export const metadata: Metadata = {
     title: "Obat Tertolak",
@@ -30,15 +30,11 @@ export default async function RejectedDrugsPage(
 
     return (
         <main className="p-4 md:p-10 mx-auto max-w-7xl">
-            <div className="flex justify-between items-start gap-4 mb-6">
-                <div>
-                    <Title>Obat Tertolak</Title>
-                    <Subtitle>
-                        Kelola obat yang dicari pelanggan tapi belum tersedia.
-                    </Subtitle>
-                </div>
-                <CreateRejectedDrugDialog />
-            </div>
+            <PageHeader
+                title="Obat Tertolak"
+                description="Kelola obat yang dicari pelanggan tapi belum tersedia."
+                actions={<CreateRejectedDrugDialog />}
+            />
 
             <div className="flex flex-col gap-2 mb-6">
                 <div className="flex flex-col sm:flex-row gap-2">

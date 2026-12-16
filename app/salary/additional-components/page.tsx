@@ -2,11 +2,11 @@ import { Role } from "@/lib/api/auth"
 import { requireRole } from "@/lib/require-role"
 import { getEmployees } from "@/lib/api/employee"
 import { AdditionalComponentsPageClient } from "./additional-components-page-client"
-import { Title, Subtitle } from "@/components/typography"
 import { Metadata } from "next"
+import { PageHeader } from "@/components/page-header"
 
 export const metadata: Metadata = {
-    title: "Komponen Gaji Tambahan",
+    title: "Komponen Tambahan",
     description: "Kelola komponen gaji tambahan untuk setiap karyawan per bulan.",
 }
 
@@ -41,12 +41,10 @@ export default async function AdditionalComponentsPage({
 
     return (
         <main className="p-4 md:p-10 mx-auto max-w-7xl">
-            <div className="mb-6">
-                <Title>Komponen Gaji Tambahan</Title>
-                <Subtitle>
-                    Kelola komponen gaji tambahan untuk setiap karyawan per bulan.
-                </Subtitle>
-            </div>
+            <PageHeader
+                title="Komponen Tambahan"
+                description="Kelola komponen gaji tambahan untuk setiap karyawan per bulan."
+            />
 
             <AdditionalComponentsPageClient
                 employeesPromise={employeesPromise}

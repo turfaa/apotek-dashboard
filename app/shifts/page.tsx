@@ -1,4 +1,3 @@
-import { Title } from "@/components/typography/v2"
 import { Metadata } from "next"
 import { Suspense } from "react"
 import ShiftsTable, { ShiftsTableFallback } from "./table"
@@ -6,6 +5,7 @@ import FetchLatestButton from "./fetch-latest-button"
 import FetchingAlert from "./fetching-alert"
 import { SearchParams } from "@/types/search-params"
 import { DateRangePicker } from "@/components/date-range-picker/date-range-picker"
+import { PageHeader } from "@/components/page-header"
 
 export const metadata: Metadata = {
     title: "Laporan Shift",
@@ -20,13 +20,15 @@ export default async function Shifts(
 ): Promise<React.ReactElement> {
     return (
         <main className="p-4 md:p-10 mx-auto max-w-7xl">
-            <div className="flex flex-col gap-2 mb-6">
-                <Title>Laporan Shift</Title>
+            <PageHeader
+                title="Laporan Shift"
+                description="Shift kasir dari Vmedis pada rentang tanggal yang dipilih."
+            >
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                     <DateRangePicker />
                     <FetchLatestButton />
                 </div>
-            </div>
+            </PageHeader>
 
             <FetchingAlert />
 

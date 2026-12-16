@@ -2,8 +2,8 @@ import { Role } from "@/lib/api/auth"
 import { requireRole } from "@/lib/require-role"
 import { getEmployees } from "@/lib/api/employee"
 import { ExtraInfosPageClient } from "./extra-infos-page-client"
-import { Title, Subtitle } from "@/components/typography"
 import { Metadata } from "next"
+import { PageHeader } from "@/components/page-header"
 
 export const metadata: Metadata = {
     title: "Informasi Tambahan Gaji",
@@ -41,12 +41,10 @@ export default async function ExtraInfosPage({
 
     return (
         <main className="p-4 md:p-10 mx-auto max-w-7xl">
-            <div className="mb-6">
-                <Title>Informasi Tambahan Gaji</Title>
-                <Subtitle>
-                    Kelola informasi tambahan gaji untuk setiap karyawan per bulan.
-                </Subtitle>
-            </div>
+            <PageHeader
+                title="Informasi Tambahan Gaji"
+                description="Kelola informasi tambahan gaji untuk setiap karyawan per bulan."
+            />
 
             <ExtraInfosPageClient
                 employeesPromise={employeesPromise}

@@ -1,12 +1,12 @@
 import React, { Suspense } from "react"
-import { Title } from "@/components/typography/v2"
 import { Metadata } from "next"
 import DrugSelector from "@/components/drug-selector"
 import LastDrugSalesTable, { LastDrugSalesTableFallback } from "./table"
 import { SearchParams } from "@/types/search-params"
+import { PageHeader } from "@/components/page-header"
 
 export const metadata: Metadata = {
-    title: "Penjualan Obat Terakhir",
+    title: "Harga Jual Terakhir",
 }
 
 export default async function LastDrugSales(props: {
@@ -14,10 +14,12 @@ export default async function LastDrugSales(props: {
 }): Promise<React.ReactElement> {
     return (
         <main className="p-4 md:p-10 mx-auto max-w-7xl">
-            <div className="flex flex-col gap-2 mb-6">
-                <Title>Laporan Penjualan Obat Terakhir</Title>
+            <PageHeader
+                title="Harga Jual Terakhir"
+                description="Penjualan terakhir obat yang dipilih."
+            >
                 <DrugSelector />
-            </div>
+            </PageHeader>
 
             <div className="rounded-md border">
                 <Suspense fallback={<LastDrugSalesTableFallback />}>

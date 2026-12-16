@@ -1,8 +1,5 @@
 import { Metadata } from "next"
 import { Suspense } from "react"
-import Link from "next/link"
-import { Title, Subtitle } from "@/components/typography/v2"
-import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
     Table as TableComp,
@@ -13,9 +10,9 @@ import {
 import { Table } from "@/cui/components"
 import { auth } from "@/lib/auth"
 import { getRejectedDrug } from "@/lib/api/rejected-drug"
-import { ArrowLeft } from "lucide-react"
 import { EditRejectedDrugDialog } from "../edit-rejected-drug-dialog"
 import { DeleteRejectedDrugButton } from "../delete-rejected-drug-button"
+import { PageHeader } from "@/components/page-header"
 
 export const metadata: Metadata = {
     title: "Detail Obat Tertolak",
@@ -32,28 +29,20 @@ export default async function RejectedDrugDetailPage(
 
     return (
         <main className="p-4 md:p-10 mx-auto max-w-3xl">
-            <div className="flex justify-between items-start gap-4 mb-6">
-                <div className="flex items-start gap-2">
-                    <Link href="/procurements/rejected-drugs">
-                        <Button variant="ghost" size="icon">
-                            <ArrowLeft className="h-4 w-4" />
-                        </Button>
-                    </Link>
-                    <div>
-                        <Title>Detail Obat Tertolak</Title>
-                        <Subtitle>
-                            Rincian catatan obat tertolak beserta resolusinya.
-                        </Subtitle>
-                    </div>
-                </div>
-                <div className="flex gap-1">
-                    <EditRejectedDrugDialog rejectedDrugId={id} />
-                    <DeleteRejectedDrugButton
-                        rejectedDrugId={id}
-                        redirectTo="/procurements/rejected-drugs"
-                    />
-                </div>
-            </div>
+            <PageHeader
+                title="Detail Obat Tertolak"
+                description="Rincian catatan obat tertolak beserta resolusinya."
+                back={{ href: "/procurements/rejected-drugs", label: "Obat Tertolak" }}
+                actions={
+                    <>
+                        <EditRejectedDrugDialog rejectedDrugId={id} />
+                        <DeleteRejectedDrugButton
+                            rejectedDrugId={id}
+                            redirectTo="/procurements/rejected-drugs"
+                        />
+                    </>
+                }
+            />
 
             <div className="rounded-md border">
                 <Suspense fallback={<RejectedDrugDetailFallback />}>

@@ -6,7 +6,6 @@ import CompactedStockOpnameTableFallback from "./compacted-so-table-fallback"
 import StockOpnamesReportTableFallback from "./report-table-fallback"
 import DateRangePicker from "@/components/date-range-picker"
 import TabGroup from "@/components/tab-group"
-import { Title } from "@/components/typography/v2"
 import { Metadata } from "next"
 import { Suspense } from "react"
 import {
@@ -18,6 +17,7 @@ import { TabsContent } from "@/components/ui/tabs"
 import { SearchParams } from "@/types/search-params"
 import SearchButton from "@/components/search-button"
 import { getStockOpnameSummaries } from "@/lib/api/stock-opname"
+import { PageHeader } from "@/components/page-header"
 
 export const metadata: Metadata = {
     title: "Laporan Stok Opname",
@@ -34,10 +34,12 @@ export default function StockOpnames({
 
     return (
         <main className="p-4 md:p-10 mx-auto max-w-7xl">
-            <div className="flex flex-col gap-2 mb-4">
-                <Title>Laporan Stok Opname</Title>
+            <PageHeader
+                title="Laporan Stok Opname"
+                description="Hasil stok opname pada rentang tanggal yang dipilih."
+            >
                 <DateRangePicker />
-            </div>
+            </PageHeader>
 
             <SearchButton className="mb-4" />
 

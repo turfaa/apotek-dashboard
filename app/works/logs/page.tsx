@@ -10,8 +10,8 @@ import { AddWorkLogDialog } from "./add-dialog"
 import { auth } from "@/lib/auth"
 import { getWorkLogs, getWorkTypes } from "@/lib/api/work"
 import { getEmployees } from "@/lib/api/employee"
-import { Title } from "@/components/typography/v2"
 import { currentMonthRange } from "@/lib/date-range"
+import { PageHeader } from "@/components/page-header"
 
 export const metadata: Metadata = {
     title: "Laporan Pekerjaan",
@@ -53,31 +53,32 @@ export default function WorkLogs(props: WorkLogsProps): React.ReactElement {
 
     return (
         <main className="p-4 md:p-10 mx-auto max-w-7xl">
-            <div className="flex justify-between items-center mb-6">
-                <div className="flex flex-col gap-2">
-                    <Title>Laporan Pekerjaan</Title>
-                    <DateRangePicker defaultDateRangeType="Bulan ini" />
-                </div>
-
-                <Suspense
-                    fallback={
-                        <Button disabled>
-                            <Plus className="mr-2 h-4 w-4" /> Tambah Laporan
-                        </Button>
-                    }
-                >
-                    <AddWorkLogDialog
-                        sessionPromise={sessionPromise}
-                        employeesPromise={employeesPromise}
-                        workTypesPromise={workTypesPromise}
+            <PageHeader
+                title="Laporan Pekerjaan"
+                description="Pekerjaan yang dicatat karyawan per hari."
+                actions={
+                    <Suspense
+                        fallback={
+                            <Button disabled>
+                                <Plus className="mr-2 h-4 w-4" /> Tambah Laporan
+                            </Button>
+                        }
                     >
-                        <Button>
-                            <Plus className="mr-2 h-4 w-4" />
-                            Tambah Laporan
-                        </Button>
-                    </AddWorkLogDialog>
-                </Suspense>
-            </div>
+                        <AddWorkLogDialog
+                            sessionPromise={sessionPromise}
+                            employeesPromise={employeesPromise}
+                            workTypesPromise={workTypesPromise}
+                        >
+                            <Button>
+                                <Plus className="mr-2 h-4 w-4" />
+                                Tambah Laporan
+                            </Button>
+                        </AddWorkLogDialog>
+                    </Suspense>
+                }
+            >
+                <DateRangePicker defaultDateRangeType="Bulan ini" />
+            </PageHeader>
 
             <Suspense fallback={<WorkLogsSummarySkeleton />}>
                 <WorkLogsSummary workLogsPromise={workLogsPromise} />

@@ -1,5 +1,5 @@
 import { Card } from "@/components/ui/card"
-import { Title, Text } from "@/components/typography"
+import { Text } from "@/components/typography"
 import { Suspense } from "react"
 import SearchButton from "@/components/search-button"
 import PriceListTableFallback from "./table-fallback"
@@ -8,6 +8,7 @@ import { Metadata } from "next"
 import Link from "next/link"
 import { auth } from "@/lib/auth"
 import { getDrugs } from "@/lib/api/drugv2"
+import { PageHeader } from "@/components/page-header"
 
 export const metadata: Metadata = {
     title: "Daftar Harga",
@@ -21,7 +22,7 @@ export default function PriceList(): React.ReactElement {
 
     return (
         <main className="p-4 md:p-10 mx-auto max-w-7xl">
-            <Title className="mb-4">Daftar Harga Obat</Title>
+            <PageHeader title="Daftar Harga Obat" />
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <SearchButton />
