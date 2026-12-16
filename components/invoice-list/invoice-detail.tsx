@@ -171,7 +171,7 @@ function InvoiceDetailBody({
                 ))}
             </dl>
 
-            <div className="rounded-md border overflow-x-auto">
+            <div className="overflow-x-auto md:rounded-md md:border">
                 <Table
                     table={data.items}
                     empty={

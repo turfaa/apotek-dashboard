@@ -276,6 +276,8 @@ export function InvoiceList({
                     <div className="rounded-md border overflow-x-auto">
                         <Table
                             table={data.table}
+                            // Phones get InvoiceCards below.
+                            cards={false}
                             onRowClick={(id) => setState({ invoice: id })}
                             linkColumn={invoiceNumberColumn}
                             empty={emptyState}
