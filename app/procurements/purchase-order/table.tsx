@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { WrappingInput } from "@/components/wrapping-input"
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert"
 import Loading from "@/components/loading"
 import { cn } from "@/lib/utils"
@@ -264,7 +265,7 @@ function OrderCard({
                 )}
             </dl>
 
-            <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="mt-3 flex flex-col gap-2">
                 <EditableText
                     row={row}
                     field="procurement"
@@ -321,11 +322,15 @@ function EditableText({
     edit: Edit
     showLabel?: boolean
 }): React.ReactElement {
+    // Names can be long, so they wrap; an amount stays on one line.
+    const Field = field === "procurement" ? Input : WrappingInput
     const input = (
-        <Input
+        <Field
             value={row[field]}
             aria-label={showLabel ? undefined : `${label} ${row.name}`}
-            onChange={(e) => edit(row, field, e.target.value)}
+            onChange={(e: { target: { value: string } }) =>
+                edit(row, field, e.target.value)
+            }
         />
     )
 

@@ -75,9 +75,10 @@ function SupplierButtons({
                         size="sm"
                         variant={selected ? "default" : "outline"}
                         aria-pressed={selected}
+                        className="max-w-full"
                         onClick={() => onChange(option.value)}
                     >
-                        {option.label}
+                        <span className="truncate">{option.label}</span>
                         <span
                             className={cn(
                                 "tabular-nums",

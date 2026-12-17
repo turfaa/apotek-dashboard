@@ -120,3 +120,47 @@ test("the printout keeps No., Nama Obat and Jumlah, for the chosen supplier", as
     expect(value.rows).toEqual([["1", "Paracetamol 500 mg", "2 Box"]])
     expect(value.inputs).toBe(0)
 })
+
+for (const width of [390, 1456]) {
+    test(`long names show in full at ${width} px and stay on one logical line`, async ({ page }) => {
+        await open(page, width)
+        const row = page.locator(width < 768 ? "main ol > li" : "main tbody tr").filter({ visible: true }).first()
+        const name = row.getByRole("textbox", { name: /^Nama obat/ })
+        const supplier = row.getByRole("textbox", { name: /^Supplier/ })
+        // Rows are sorted by name; this one stays first.
+        const long = "Aa Obat Contoh Dengan Nama Yang Sangat Panjang Sekali Sirup Rasa Jeruk 250 mg / 5 ml Botol 60 ml"
+
+        for (const field of [name, supplier]) {
+            await field.fill(long)
+            await field.press("End")
+            await field.press("Enter")
+            await expect(field).toHaveValue(long)
+            const box = await field.evaluate((el) => ({
+                cutOff: Math.max(el.scrollHeight - el.clientHeight, el.scrollWidth - el.clientWidth),
+                height: el.clientHeight,
+            }))
+            expect(box.cutOff).toBeLessThanOrEqual(0)
+            expect(box.height).toBeGreaterThan(40)
+        }
+
+        // The supplier's filter button doesn't stick out either.
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+        expect(overflow).toBeLessThanOrEqual(0)
+
+        // A pasted line break becomes a space.
+        await supplier.fill("PT Contoh\nJaya")
+        await expect(supplier).toHaveValue("PT Contoh Jaya")
+    })
+}
+
+test("on phones, Supplier has its own full-width line", async ({ page }) => {
+    await open(page, 390)
+    const card = page.locator("main ol > li").filter({ visible: true }).first()
+    const [c, s, j] = await Promise.all([
+        card.boundingBox(),
+        card.getByLabel("Supplier").boundingBox(),
+        card.getByLabel("Jumlah").boundingBox(),
+    ])
+    expect(s!.width).toBeGreaterThan(c!.width - 40)
+    expect(s!.y).toBeGreaterThanOrEqual(j!.y + j!.height)
+})
