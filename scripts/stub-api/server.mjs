@@ -149,17 +149,62 @@ const attendanceTypes = [
 ]
 
 const workTypes = [
-    { id: 1, name: "Racik obat", outcomeUnit: "racikan", multiplier: "5000", notes: "" },
-    { id: 2, name: "Konsultasi", outcomeUnit: "pasien", multiplier: "10000", notes: "" },
+    { id: 1, name: "Racik obat", outcomeUnit: "racikan", multiplier: "1", notes: "" },
+    { id: 2, name: "Konsultasi", outcomeUnit: "pasien", multiplier: "1.5", notes: "" },
+    // No unit, and no work logged with it.
+    { id: 3, name: "Antar obat", outcomeUnit: "", multiplier: "0.5", notes: "" },
 ]
 
-const workLogs = [1, 2, 3].map((i) => ({
-    id: i,
-    employee: employees[(i - 1) % employees.length],
-    patientName: `Pasien ${i}`,
-    units: [{ id: i, workType: workTypes[(i - 1) % workTypes.length], workOutcome: String(i), workMultiplier: workTypes[(i - 1) % workTypes.length].multiplier }],
-    createdAt: iso(daysAgo(i)),
-}))
+// Work logs, kept in memory: saving and deleting in the UI shows until the
+// stub restarts. Recent days are for clicking through; January 2025 is fixed,
+// for the browser tests.
+let nextWorkID = 100
+const workLog = (employeeID, patientName, createdAt, units) => ({
+    id: nextWorkID++,
+    employee: employees.find((e) => e.id === employeeID),
+    patientName,
+    units: units.map(([workTypeID, workOutcome]) => {
+        const workType = workTypes.find((t) => t.id === workTypeID)
+        return { id: nextWorkID++, workType, workOutcome, workMultiplier: workType.multiplier }
+    }),
+    createdAt: iso(createdAt),
+})
+const workLogs = [
+    workLog(1, "Pasien 1", now, [[1, "2"]]),
+    workLog(2, "Pasien 2", daysAgo(1), [[2, "1"], [1, "3"]]),
+    workLog(3, "Pasien 3", daysAgo(2), [[1, "1"], [1, "4"]]),
+    workLog(1, "Pasien Pagi", new Date("2025-01-14T01:12:00Z"), [[1, "12"], [1, "15"]]),
+    workLog(2, "Pasien Siang", new Date("2025-01-14T06:30:00Z"), [[2, "7"]]),
+    // 00.30 on the 15th in Jakarta.
+    workLog(1, "Pasien Malam", new Date("2025-01-14T17:30:00Z"), [[2, "9"], [1, "10"]]),
+]
+
+const jakartaDate = (d) => new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" })
+
+function listWorkLogs(_m, _b, q) {
+    const from = q.get("from") ?? jakartaDate(now)
+    const to = q.get("to") ?? from
+    return workLogs.filter((l) => jakartaDate(l.createdAt) >= from && jakartaDate(l.createdAt) <= to)
+}
+
+// Like apotek-hris: every field is needed, and patient_name is VARCHAR(20).
+function createWorkLog(_m, body) {
+    const units = body?.units ?? []
+    if (!body?.employeeID || !body.patientName || units.length === 0 || units.some((u) => !u.workTypeID || !u.workOutcome)) {
+        return raw(400, {}, { message: "invalid request" })
+    }
+    if (body.patientName.length > 20) return raw(500, {}, { message: "value too long for type character varying(20)" })
+    const log = workLog(body.employeeID, body.patientName, new Date(), units.map((u) => [u.workTypeID, u.workOutcome]))
+    workLogs.push(log)
+    return log
+}
+
+function deleteWorkLog(m, _b, _q, headers) {
+    const i = workLogs.findIndex((l) => l.id === Number(m[1]))
+    if (i < 0 || !headers["x-employee-id"]) return raw(400, {}, { message: "invalid request" })
+    workLogs.splice(i, 1)
+    return { message: "ok" }
+}
 
 function attendancesForMonth(month) {
     const [y, m] = month.split("-").map(Number)
@@ -1389,7 +1434,9 @@ const hris = [
     ["GET", /^\/v1\/employees$/, () => employees],
     ["GET", /^\/v1\/employees\/(\d+)$/, (m) => employees.find((e) => e.id === Number(m[1])) ?? employees[0]],
     ["GET", /^\/v1\/work-types$/, () => workTypes],
-    ["GET", /^\/v1\/work-logs$/, () => workLogs],
+    ["GET", /^\/v1\/work-logs$/, listWorkLogs],
+    ["POST", /^\/v1\/work-logs$/, createWorkLog],
+    ["DELETE", /^\/v1\/work-logs\/(\d+)$/, deleteWorkLog],
     ["GET", /^\/v1\/work-logs\/(\d+)\/for-patient$/, (m) => html(`<h1>Laporan pekerjaan ${m[1]}</h1><p>Stub patient printout.</p>`)],
     ["GET", /^\/v1\/attendances$/, (_m, _b, q) => attendancesForMonth(q.get("month") ?? currentMonth)],
     ["GET", /^\/v1\/attendances\/types$/, () => attendanceTypes],

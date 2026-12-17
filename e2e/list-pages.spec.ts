@@ -11,7 +11,6 @@ const listPages = [
     "/procurements/by-supplier",
     "/procurements/purchase-orders",
     "/procurements/debt-payments/history",
-    "/works/logs",
     "/stock-opnames/list",
     "/stock-opnames/drugs-to-stock-opname",
 ]
@@ -59,14 +58,6 @@ test("Laporan Stok Opname: phone cards list every total", async ({ page }) => {
     const totals = page.locator("main").getByText("Selisih Harga Jual").filter({ visible: true })
     await expect(totals.first()).toBeVisible()
     await expect(page.locator("main li").filter({ hasText: "Paracetamol 500 mg" })).toContainText("10 Strip -> 9 Strip [B001]")
-})
-
-test("Laporan Pekerjaan: each card keeps its print and delete actions", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto("/works/logs")
-    const card = page.locator("main li").filter({ hasText: "Pasien 1" }).filter({ visible: true })
-    await expect(card.getByRole("link", { name: "Cetak untuk pasien Pasien 1" })).toHaveAttribute("href", /\/for-patient$/)
-    await expect(card.getByRole("button", { name: "Hapus laporan" })).toBeVisible()
 })
 
 test("Riwayat Surat Pesanan: filters sit behind Filter on phones", async ({ page }) => {

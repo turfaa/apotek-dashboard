@@ -26,11 +26,13 @@ import { useRouter } from "next/navigation"
 
 interface DeleteWorkLogDialogProps {
     workLogId: number
+    patientName: string
     employees: Employee[]
 }
 
 export function DeleteWorkLogDialog({
     workLogId,
+    patientName,
     employees,
 }: DeleteWorkLogDialogProps) {
     const [open, setOpen] = useState(false)
@@ -55,8 +57,9 @@ export function DeleteWorkLogDialog({
                 <Button
                     variant="ghost"
                     size="icon"
-                    className="cursor-pointer text-destructive"
-                    aria-label="Hapus laporan"
+                    className="size-11 cursor-pointer text-muted-foreground hover:text-destructive md:size-9"
+                    aria-label={`Hapus laporan ${patientName}`}
+                    title="Hapus laporan"
                 >
                     <Trash2 className="h-4 w-4" />
                 </Button>
