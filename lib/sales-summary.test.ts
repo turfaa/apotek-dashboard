@@ -21,9 +21,8 @@ test("one day: a bar per pull, also when two in a row are equal", () => {
         point(16, 8, 100_000, 4),
         point(16, 9, 300_000, 10),
         point(16, 10, 500_000, 16), // same step as 9.00
-        point(16, 11, 500_000, 16), // nothing sold
     ]
-    const summary = summarizeSales(history, [history[3]])
+    const summary = summarizeSales(history, [history[2]])
 
     assert.equal(summary.unit, "hour")
     assert.deepEqual(
@@ -32,13 +31,48 @@ test("one day: a bar per pull, also when two in a row are equal", () => {
             [100_000, 4],
             [200_000, 6],
             [200_000, 6],
-            [0, 0],
         ],
     )
     assert.equal(summary.amount, 500_000)
     assert.equal(summary.count, 16)
     assert.equal(summary.average, 500_000 / 16)
-    assert.deepEqual(summary.lastUpdated, at(16, 11))
+})
+
+test("one day: starts and ends on an hour with sales, keeps quiet hours between", () => {
+    const history = [
+        point(16, 1, 0, 0),
+        point(16, 6, 0, 0),
+        point(16, 8, 100_000, 4),
+        point(16, 9, 100_000, 4), // a quiet hour
+        point(16, 10, 300_000, 10),
+        point(16, 21, 300_000, 10),
+        point(16, 22, 300_000, 10),
+    ]
+    const summary = summarizeSales(history, [history[6]])
+
+    assert.equal(summary.unit, "hour")
+    assert.deepEqual(
+        summary.buckets.map((b) => [b.at, b.amount, b.count]),
+        [
+            [at(16, 8), 100_000, 4],
+            [at(16, 9), 0, 0],
+            [at(16, 10), 200_000, 6],
+        ],
+    )
+    // The totals and the last update still cover the whole day.
+    assert.equal(summary.amount, 300_000)
+    assert.equal(summary.count, 10)
+    assert.deepEqual(summary.lastUpdated, at(16, 22))
+})
+
+test("one day without sales: no bars, but a last update", () => {
+    const history = [point(16, 8, 0, 0), point(16, 9, 0, 0)]
+    const summary = summarizeSales(history, [history[1]])
+
+    assert.deepEqual(summary.buckets, [])
+    assert.equal(summary.amount, 0)
+    assert.equal(summary.count, 0)
+    assert.deepEqual(summary.lastUpdated, at(16, 9))
 })
 
 test("more than 24 pulls: a bar per day from dailyHistory", () => {
@@ -49,13 +83,14 @@ test("more than 24 pulls: a bar per day from dailyHistory", () => {
         point(10, 17, 9_000, 9),
         point(11, 17, 9_000, 9),
         point(12, 17, 12_000, 6),
+        point(13, 17, 0, 0), // a closed day keeps its bar
     ]
     const summary = summarizeSales(history, daily)
 
     assert.equal(summary.unit, "day")
     assert.deepEqual(
         summary.buckets.map((b) => b.amount),
-        [9_000, 9_000, 12_000],
+        [9_000, 9_000, 12_000, 0],
     )
     assert.equal(summary.amount, 30_000)
     assert.equal(summary.count, 24)
@@ -68,10 +103,7 @@ test("a drop between pulls doesn't make a negative bar or change the total", () 
 
     assert.deepEqual(
         summary.buckets.map((b) => [b.amount, b.count]),
-        [
-            [200_000, 5],
-            [0, 0],
-        ],
+        [[200_000, 5]],
     )
     assert.equal(summary.amount, 150_000)
 })

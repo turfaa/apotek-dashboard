@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test"
 import { signIn } from "./sessions"
 
-// The stub's sales today: 117 sales worth Rp 5.595.000, hourly from 07.00.
+// The stub's sales today: 117 sales worth Rp 5.595.000, hourly
+// from 07.00 to 19.00, with nothing at 18.00 and empty pulls before and after.
 test("Ringkasan: the tiles pick what the chart shows", async ({ context, page, baseURL }) => {
     await signIn(context, baseURL!, "admin")
     await page.goto("/statistics")
@@ -15,11 +16,18 @@ test("Ringkasan: the tiles pick what the chart shows", async ({ context, page, b
     const chart = page.getByRole("img", { name: /per jam/ })
     // 12.00 and 13.00 sold the same; both bars stay.
     await expect(chart).toHaveAttribute("aria-label", /12\.00 Rp390\.000,00, 13\.00 Rp390\.000,00/)
+    // It starts and ends on an hour with sales; the quiet hour between stays.
+    await expect(chart).toHaveAttribute(
+        "aria-label",
+        /^Nominal penjualan per jam: 07\.00 .*17\.00 Rp300\.000,00, 18\.00 Rp0,00, 19\.00 Rp170\.000,00$/,
+    )
 
     await count.click()
     await expect(count).toHaveAttribute("aria-pressed", "true")
     await expect(amount).toHaveAttribute("aria-pressed", "false")
-    await expect(page.getByRole("img", { name: /^Banyak penjualan per jam/ })).toBeVisible()
+    await expect(page.getByRole("img", { name: /^Banyak penjualan per jam: 07\.00 4, .*18\.00 0, 19\.00 4$/ })).toBeVisible()
+    await page.getByRole("button", { name: /Rata-rata per penjualan/ }).click()
+    await expect(page.getByRole("img", { name: /^Rata-rata per penjualan per jam: 07\.00 .*19\.00 [^,]+,\d+$/ })).toBeVisible()
 
     await expect(page.getByRole("heading", { name: "Statistik harian" })).toBeVisible()
 })

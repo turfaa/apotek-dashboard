@@ -41,8 +41,8 @@ export function summarizeSales(
 ): SalesSummary {
     const source = history.length <= MAX_HOURLY_POINTS ? history : dailyHistory
 
-    // Every point is a bar, also when it equals the one before: with bars a
-    // missing hour or day would look like no sales.
+    // Every point is a bucket, also when it equals the one before: with bars a
+    // missing hour or day between others would look like no sales.
     const buckets = source.map((point, i): SalesBucket => {
         const previous = source[i - 1]
         const continues = previous && sameDay(previous.pulledAt, point.pulledAt)
@@ -82,12 +82,23 @@ export function summarizeSales(
 
     return {
         unit,
-        buckets,
+        buckets: unit === "hour" ? trimEmptyEnds(buckets) : buckets,
         amount,
         count,
         average: average(amount, count),
         lastUpdated: source[source.length - 1]?.pulledAt,
     }
+}
+
+// The hours before the first sale and after the last one are left out. Empty
+// hours in between stay, as 0. Trimmed on the number of sales, so every
+// metric shows the same hours.
+function trimEmptyEnds(buckets: SalesBucket[]): SalesBucket[] {
+    const hasSales = (b: SalesBucket) => b.count > 0
+    const first = buckets.findIndex(hasSales)
+    return first === -1
+        ? []
+        : buckets.slice(first, buckets.findLastIndex(hasSales) + 1)
 }
 
 export function average(amount: number, count: number): number {

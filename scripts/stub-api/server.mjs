@@ -343,11 +343,14 @@ const rejectedDrugForm = (d) => ({
     fields: [{ id: "drugName", label: "Nama obat", type: "TEXT", value: d?.drugName, required: true }],
 })
 
-// Today's cumulative sales, pulled hourly from 07:00 to 17:00 (opening hours).
+// Today's cumulative sales, pulled hourly from 05:00 to 21:00.
 // The chart plots the change between pulls, so the hourly amounts vary to give
 // it a realistic shape: a morning rush, a lunch dip and an afternoon peak.
 const hourlySales = [
     // [hour, sales in the hour (Rp), number of sales in the hour]
+    // Before opening and after closing: the chart leaves these out.
+    [5, 0, 0],
+    [6, 0, 0],
     [7, 185000, 4],
     [8, 420000, 9],
     [9, 610000, 13],
@@ -359,7 +362,12 @@ const hourlySales = [
     [14, 560000, 12],
     [15, 720000, 15],
     [16, 640000, 13],
-    [17, 470000, 10],
+    [17, 300000, 6],
+    // A quiet hour, which the chart keeps as 0.
+    [18, 0, 0],
+    [19, 170000, 4],
+    [20, 0, 0],
+    [21, 0, 0],
 ]
 
 // Like the backend: history is cumulative within each day, pulled hourly, and
