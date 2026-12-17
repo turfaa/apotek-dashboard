@@ -53,7 +53,7 @@ export function SupplierBankAccountCell({
             <Button
                 size="sm"
                 variant="outline"
-                className="h-7 shrink-0"
+                className="h-11 shrink-0 md:h-7"
                 onClick={() => setOpen(true)}
                 aria-label={`${saved || failed ? "Ubah" : "Isi"} rekening ${supplier.name}`}
             >

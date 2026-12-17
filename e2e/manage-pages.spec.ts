@@ -76,3 +76,24 @@ test("Token Vmedis: the delete button is labelled", async ({ page }) => {
     await page.goto("/vmedis/tokens")
     await expect(page.getByRole("button", { name: "Hapus", exact: true })).toBeVisible()
 })
+
+test("Daftar Supplier: a card per supplier on phones, with every field", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto("/procurements/suppliers")
+    await expect(page.locator("main table").filter({ visible: true })).toHaveCount(0)
+
+    const cards = page.locator("main ol > li").filter({ visible: true })
+    await expect(cards).toHaveCount(2)
+    for (const text of ["SS", "PT Sumber Sehat", "Jl. Merdeka 1, Bandung", "022-123 / 0812", "1111111111", "a.n. PT SUMBER SEHAT"]) {
+        await expect(cards.first()).toContainText(text)
+    }
+    await expect(cards.first().getByRole("button", { name: "Ubah rekening PT Sumber Sehat" })).toBeVisible()
+
+    await cards.nth(1).getByRole("button", { name: "Isi rekening PT Medika Jaya" }).click()
+    await expect(page.getByRole("dialog")).toBeVisible()
+    await page.keyboard.press("Escape")
+
+    await page.setViewportSize({ width: 768, height: 900 })
+    await expect(page.locator("main table").filter({ visible: true })).toHaveCount(1)
+    await expect(cards).toHaveCount(0)
+})
