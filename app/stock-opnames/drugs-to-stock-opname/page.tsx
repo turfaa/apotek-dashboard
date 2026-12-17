@@ -32,12 +32,12 @@ export default function DrugsToStockOpname({
                 tabLabels={[
                     {
                         tag: "sales-based",
-                        label: "Berdasarkan Penjualan",
+                        label: "Dari Penjualan",
                         icon: <BackpackIcon className="h-4 w-4" />,
                     },
                     {
                         tag: "conservative",
-                        label: "Berdasarkan Semua Obat",
+                        label: "Semua Obat",
                         icon: <ReaderIcon className="h-4 w-4" />,
                     },
                 ]}

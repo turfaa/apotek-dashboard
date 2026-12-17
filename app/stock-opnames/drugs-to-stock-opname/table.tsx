@@ -38,7 +38,7 @@ export default async function DrugsTable({
             empty={
                 <EmptyState
                     title="Tidak ada obat yang harus stok opname"
-                    description="Pilih tanggal lain, atau lihat tab Berdasarkan Semua Obat."
+                    description="Pilih tanggal lain, atau lihat tab Semua Obat."
                 />
             }
         />

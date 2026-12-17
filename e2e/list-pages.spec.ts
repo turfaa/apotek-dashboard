@@ -89,3 +89,12 @@ test("Riwayat File: one link back, and an empty state with a next step", async (
     await expect(page.getByText("Belum ada file yang dibuat")).toBeVisible()
     await expect(page.getByRole("link", { name: "Buka Pembayaran Hutang" })).toHaveAttribute("href", "/procurements/debt-payments")
 })
+
+test("Harus Stok Opname: both tabs fit a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto("/stock-opnames/drugs-to-stock-opname")
+    const tabs = page.getByRole("tablist")
+    await expect(tabs.getByRole("tab")).toHaveText(["Dari Penjualan", "Semua Obat"])
+    const hidden = await tabs.evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth)
+    expect(hidden).toBe(0)
+})
