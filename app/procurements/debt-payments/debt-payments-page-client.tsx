@@ -214,6 +214,11 @@ function DebtsTable({ debts, fetchedAt, selected, setSelected, stale }: DebtsTab
     }
 
     const sum = (pick: (d: Debt) => string | number) => fromCents(rows.reduce((s, d) => s + toCents(pick(d)), 0))
+    const totals: DebtTotals = {
+        debt: sum((d) => d.debtTotal),
+        paid: fromCents(rows.reduce((s, d) => s + toCents(d.paidTotal) + toCents(d.returnTotal), 0)),
+        outstanding: sum((d) => d.outstanding),
+    }
     const rowSuppliers = new Set(rows.map((d) => d.supplier.vmedisId)).size
 
     if (debts.length === 0) {
@@ -248,7 +253,19 @@ function DebtsTable({ debts, fetchedAt, selected, setSelected, stale }: DebtsTab
                 </span>
             </div>
 
-            <div className={cn("overflow-x-auto rounded-lg border", stale && "opacity-60")}>
+            <div className={cn("md:hidden print:hidden", stale && "opacity-60")}>
+                <DebtCards
+                    rows={rows}
+                    supplierCount={rowSuppliers}
+                    totals={totals}
+                    selected={selected}
+                    allChecked={allChecked ? true : someChecked ? "indeterminate" : false}
+                    toggle={toggle}
+                    toggleAll={toggleAll}
+                />
+            </div>
+
+            <div className={cn("hidden overflow-x-auto rounded-lg border md:block print:block", stale && "opacity-60")}>
                 <Table className="min-w-[900px]">
                     <TableHeader>
                         <TableRow>
@@ -279,7 +296,6 @@ function DebtsTable({ debts, fetchedAt, selected, setSelected, stale }: DebtsTab
                         {rows.map((d) => {
                             const checked = selected.has(d.vmedisId)
                             const inputId = `debt-${d.vmedisId}`
-                            const earlier = d.inEarlierFiles[d.inEarlierFiles.length - 1]
                             return (
                                 <TableRow key={d.vmedisId} data-state={checked ? "selected" : undefined}>
                                     <TableCell>
@@ -295,11 +311,7 @@ function DebtsTable({ debts, fetchedAt, selected, setSelected, stale }: DebtsTab
                                         <label htmlFor={inputId} className="flex flex-col gap-0.5">
                                             <span className="font-medium tabular-nums">{d.invoiceNumber}</span>
                                             {d.poNumber && <span className="text-xs text-muted-foreground">PO {d.poNumber}</span>}
-                                            {earlier && (
-                                                <span className="text-xs text-orange-700 dark:text-orange-300">
-                                                    Sudah ada di {earlier.filename} ({formatDate(earlier.createdAt)}) · cek Vmedis
-                                                </span>
-                                            )}
+                                            <EarlierFileWarning debt={d} />
                                         </label>
                                     </TableCell>
                                     <TableCell>{d.supplier.name}</TableCell>
@@ -325,13 +337,13 @@ function DebtsTable({ debts, fetchedAt, selected, setSelected, stale }: DebtsTab
                                     {rows.length} faktur · {rowSuppliers} supplier
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums whitespace-nowrap">
-                                    {rupiah.format(sum((d) => d.debtTotal), rupiahFormat)}
+                                    {rupiah.format(totals.debt, rupiahFormat)}
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums whitespace-nowrap">
-                                    {rupiah.format(fromCents(rows.reduce((s, d) => s + toCents(d.paidTotal) + toCents(d.returnTotal), 0)), rupiahFormat)}
+                                    {rupiah.format(totals.paid, rupiahFormat)}
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums whitespace-nowrap">
-                                    {rupiah.format(sum((d) => d.outstanding), rupiahFormat)}
+                                    {rupiah.format(totals.outstanding, rupiahFormat)}
                                 </TableCell>
                             </TableRow>
                         </TableFooter>
@@ -343,6 +355,137 @@ function DebtsTable({ debts, fetchedAt, selected, setSelected, stale }: DebtsTab
                 diberi tanda.
             </p>
         </div>
+    )
+}
+
+function EarlierFileWarning({ debt }: { debt: Debt }): React.ReactElement | null {
+    const earlier = debt.inEarlierFiles[debt.inEarlierFiles.length - 1]
+    if (!earlier) return null
+    return (
+        <span className="text-xs text-orange-700 [overflow-wrap:anywhere] dark:text-orange-300">
+            Sudah ada di {earlier.filename} ({formatDate(earlier.createdAt)}) · cek Vmedis
+        </span>
+    )
+}
+
+interface DebtTotals {
+    debt: number
+    paid: number
+    outstanding: number
+}
+
+// Below 768 px: one card per invoice, with everything the table's row has.
+// The whole card is the checkbox's label, so a tap anywhere on it selects.
+function DebtCards({
+    rows,
+    supplierCount,
+    totals,
+    selected,
+    allChecked,
+    toggle,
+    toggleAll,
+}: {
+    rows: Debt[]
+    supplierCount: number
+    totals: DebtTotals
+    selected: Set<number>
+    allChecked: boolean | "indeterminate"
+    toggle: (id: number, checked: boolean) => void
+    toggleAll: (checked: boolean) => void
+}): React.ReactElement {
+    const { format: rupiahFormat } = useRupiahFormat()
+
+    if (rows.length === 0) {
+        return (
+            <p className="rounded-lg border px-4 py-8 text-center text-sm text-muted-foreground">
+                Tidak ada faktur yang cocok dengan filter.
+            </p>
+        )
+    }
+
+    return (
+        <div className="flex flex-col gap-2">
+            <div className="rounded-lg bg-muted px-3 py-2 text-sm">
+                <div className="flex items-baseline justify-between gap-3 font-semibold">
+                    <span>Total Kekurangan</span>
+                    <span className="tabular-nums">{rupiah.format(totals.outstanding, rupiahFormat)}</span>
+                </div>
+                <p className="text-muted-foreground">
+                    {rows.length} faktur · {supplierCount} supplier
+                </p>
+                <DebtAmounts debt={totals.debt} paid={totals.paid} />
+            </div>
+
+            <label htmlFor="debt-card-all" className="flex min-h-11 items-center gap-3 px-3 text-sm font-medium">
+                <Checkbox
+                    id="debt-card-all"
+                    checked={allChecked}
+                    onCheckedChange={(checked) => toggleAll(checked === true)}
+                    aria-label="Pilih semua faktur yang tampil"
+                />
+                Pilih semua faktur yang tampil
+            </label>
+
+            <ul className="flex flex-col gap-2">
+                {rows.map((d) => {
+                    const checked = selected.has(d.vmedisId)
+                    const inputId = `debt-card-${d.vmedisId}`
+                    return (
+                        <li key={d.vmedisId}>
+                            <label
+                                htmlFor={inputId}
+                                className={cn("flex min-h-11 gap-3 rounded-lg border p-3", checked && "border-primary bg-muted/50")}
+                            >
+                                <Checkbox
+                                    id={inputId}
+                                    className="mt-0.5"
+                                    checked={checked}
+                                    onCheckedChange={(next) => toggle(d.vmedisId, next === true)}
+                                    aria-label={`Pilih ${d.invoiceNumber}`}
+                                />
+                                <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+                                    <span className="font-medium [overflow-wrap:anywhere]">{d.supplier.name}</span>
+                                    <span className="tabular-nums text-muted-foreground [overflow-wrap:anywhere]">
+                                        {d.invoiceNumber} · {formatDate(d.invoiceDate)}
+                                    </span>
+                                    {d.poNumber && (
+                                        <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">PO {d.poNumber}</span>
+                                    )}
+                                    <EarlierFileWarning debt={d} />
+                                    <span className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3">
+                                        <span>Kekurangan</span>
+                                        <span className="text-base font-semibold tabular-nums">
+                                            {rupiah.format(Number(d.outstanding), rupiahFormat)}
+                                        </span>
+                                    </span>
+                                    <DebtAmounts
+                                        debt={Number(d.debtTotal)}
+                                        paid={fromCents(toCents(d.paidTotal) + toCents(d.returnTotal))}
+                                    />
+                                </div>
+                            </label>
+                        </li>
+                    )
+                })}
+            </ul>
+        </div>
+    )
+}
+
+// The smaller amounts under Kekurangan.
+function DebtAmounts({ debt, paid }: { debt: number; paid: number }): React.ReactElement {
+    const { format: rupiahFormat } = useRupiahFormat()
+    return (
+        <>
+            <span className="flex flex-wrap justify-between gap-x-3 text-sm text-muted-foreground">
+                <span>Nilai Hutang</span>
+                <span className="tabular-nums">{rupiah.format(debt, rupiahFormat)}</span>
+            </span>
+            <span className="flex flex-wrap justify-between gap-x-3 text-sm text-muted-foreground">
+                <span>Bayar + Retur</span>
+                <span className="tabular-nums">{rupiah.format(paid, rupiahFormat)}</span>
+            </span>
+        </>
     )
 }
 
