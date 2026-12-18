@@ -38,6 +38,7 @@ export const pageRules: PageRule[] = [
     { pattern: "/vmedis/tokens", roles: ADMIN_STAFF },
 
     { pattern: "/works/logs", roles: ADMIN_STAFF },
+    { pattern: "/ed-sales", roles: ADMIN_STAFF },
     { pattern: "/works/types/**", roles: ADMIN },
 
     { pattern: "/attendances", roles: ADMIN_STAFF },
@@ -51,10 +52,13 @@ export const pageRules: PageRule[] = [
 export type Backend = "vmedis" | "hris"
 
 export interface ApiRule {
-    // Path prefix under the dashboard; matches the prefix and everything under it.
+    // Path prefix under the dashboard; matches the prefix and everything under
+    // it. A "*" segment matches any one segment, e.g. "/api/x/*/y".
     source: string
     backend: Backend
     // Path on the backend that `source` is rewritten to, e.g. "/v1/employees".
+    // Each "*" in it takes the segment the source's "*" at the same place in
+    // order matched.
     target: string
     // Roles allowed to send GET / HEAD.
     read: Role[]
@@ -223,6 +227,31 @@ export const apiRules: ApiRule[] = [
         read: ADMIN,
         write: ADMIN,
     },
+    {
+        // Penjualan Barang ED: records, candidates (discounted sale lines),
+        // create and delete.
+        source: "/api/ed-sales",
+        backend: "hris",
+        target: "/v1/ed-sales",
+        read: ADMIN_STAFF,
+        write: ADMIN_STAFF,
+    },
+    {
+        // Ubah penerima: changing who gets a record's bonus is ADMIN only.
+        source: "/api/ed-sales/*/recipient",
+        backend: "hris",
+        target: "/v1/ed-sales/*/recipient",
+        read: ADMIN,
+        write: ADMIN,
+    },
+    {
+        // Vmedis salesmen and cashiers, to link employees on Data Karyawan.
+        source: "/api/ed-sales/vmedis-accounts",
+        backend: "hris",
+        target: "/v1/ed-sales/vmedis-accounts",
+        read: ADMIN,
+        write: ADMIN,
+    },
 ]
 
 export function splitPath(path: string): string[] {
@@ -293,12 +322,28 @@ export function isPageAllowed(path: string, role?: Role | null): boolean {
     return rule?.roles.includes(role ?? Role.GUEST) ?? false
 }
 
+function hasWildcard(source: string): boolean {
+    return splitPath(source).includes("*")
+}
+
+// Whether the path is the source or under it. Sources with a "*" are matched
+// segment by segment, ignoring empty segments, so "//" can't slip past them.
+function matchesApiSource(source: string, path: string): boolean {
+    if (!hasWildcard(source)) {
+        return path === source || path.startsWith(`${source}/`)
+    }
+
+    const sourceSegments = splitPath(source)
+    const pathSegments = splitPath(path)
+    return (
+        pathSegments.length >= sourceSegments.length &&
+        sourceSegments.every((s, i) => s === "*" || s === pathSegments[i])
+    )
+}
+
 export function findApiRule(path: string): ApiRule | undefined {
     return mostSpecific(
-        apiRules.filter(
-            (rule) =>
-                path === rule.source || path.startsWith(`${rule.source}/`),
-        ),
+        apiRules.filter((rule) => matchesApiSource(rule.source, path)),
         (rule) => rule.source,
     )
 }
@@ -329,5 +374,19 @@ export function isApiAllowed(
 // Path on the backend for a request matched by `rule`, without the backend
 // base URL. The rest of the path (including a trailing slash) is kept as is.
 export function apiTargetPath(rule: ApiRule, path: string): string {
-    return `${rule.target}${path.slice(rule.source.length)}`
+    if (!hasWildcard(rule.source)) {
+        return `${rule.target}${path.slice(rule.source.length)}`
+    }
+
+    const sourceSegments = splitPath(rule.source)
+    const pathSegments = splitPath(path)
+    const captured = sourceSegments
+        .map((s, i) => (s === "*" ? pathSegments[i] : null))
+        .filter((s): s is string => s !== null)
+
+    const target = splitPath(rule.target).map((s) => (s === "*" ? (captured.shift() ?? s) : s))
+    const rest = pathSegments.slice(sourceSegments.length)
+    const trailingSlash = path.endsWith("/") ? "/" : ""
+
+    return `/${[...target, ...rest].join("/")}${trailingSlash}`
 }

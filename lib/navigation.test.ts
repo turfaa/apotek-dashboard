@@ -12,7 +12,7 @@ import {
 
 const pagesOf = (groups: NavGroup[]) => groups.flatMap((g) => g.pages)
 
-test("ADMIN sees all 29 menu pages, in the PRD's groups and order", () => {
+test("ADMIN sees all 30 menu pages, in the PRD's groups and order", () => {
     const groups = allowedNavigation(Role.ADMIN)
     assert.deepEqual(
         groups.map((g) => g.name),
@@ -29,16 +29,16 @@ test("ADMIN sees all 29 menu pages, in the PRD's groups and order", () => {
             "Pengaturan",
         ],
     )
-    assert.equal(pagesOf(groups).length, 29)
+    assert.equal(pagesOf(groups).length, 30)
     assert.deepEqual(
         groups.find((g) => g.name === "Penjualan")?.pages.map((p) => p.name),
         ["Daftar Penjualan", "Obat Terjual", "Harga Jual Terakhir", "Laporan Shift"],
     )
 })
 
-test("STAFF sees the 17 pages it may open", () => {
+test("STAFF sees the 18 pages it may open", () => {
     const groups = allowedNavigation(Role.STAFF)
-    assert.equal(pagesOf(groups).length, 17)
+    assert.equal(pagesOf(groups).length, 18)
     assert.deepEqual(
         groups.map((g) => [g.name, g.pages.map((p) => p.name)]),
         [
@@ -48,7 +48,7 @@ test("STAFF sees the 17 pages it may open", () => {
             ["Faktur & Hutang", ["Kalkulator Faktur", "Pembayaran Hutang"]],
             ["Supplier", ["Daftar Supplier", "Rekap per Supplier", "Harga Beli Terakhir"]],
             ["Stok Opname", ["Harus Stok Opname", "Laporan Stok Opname"]],
-            ["Karyawan", ["Kehadiran", "Laporan Pekerjaan"]],
+            ["Karyawan", ["Kehadiran", "Laporan Pekerjaan", "Penjualan Barang ED"]],
             ["Pengaturan", ["Token Vmedis"]],
         ],
     )

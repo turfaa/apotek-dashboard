@@ -92,6 +92,7 @@ const menu: NavGroup[] = [
         pages: [
             { name: "Kehadiran", href: "/attendances" },
             { name: "Laporan Pekerjaan", href: "/works/logs" },
+            { name: "Penjualan Barang ED", href: "/ed-sales" },
             { name: "Data Karyawan", href: "/employees" },
             { name: "Kuota Kehadiran", href: "/attendances/quotas" },
         ],

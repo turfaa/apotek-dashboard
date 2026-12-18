@@ -1,0 +1,244 @@
+import { Session } from "next-auth"
+import { fetchAPI } from "./base"
+
+// Penjualan Barang ED: near-expired drugs sold at a discount, and the bonus
+// their seller gets in salary (apotek-hris /v1/ed-sales).
+
+export type RecipientSource = "salesman" | "cashier" | "manual"
+
+export interface EmployeeRef {
+    id: number
+    name: string
+}
+
+export interface EDSale {
+    id: number
+    employee: EmployeeRef
+    recipientSource: RecipientSource
+    invoiceNumber: string
+    idInSale: number
+    soldAt: string
+    // YYYY-MM
+    saleMonth: string
+    // YYYY-MM: the month the bonus is paid in.
+    salaryMonth: string
+    drugCode: string
+    drugName: string
+    batch: string
+    amount: number
+    unit: string
+    unitPrice: number
+    // Rupiah.
+    discount: number
+    // unitPrice × amount − discount.
+    base: number
+    bonusRate: number
+    bonus: number
+    vmedisSalesman: string
+    vmedisCashier: string
+    createdByEmail: string
+    createdByName: string
+    createdAt: string
+    recipientChangedByEmail: string | null
+    // The salary month has a snapshot: the record can't be deleted or reassigned.
+    locked: boolean
+}
+
+export interface EDSalesSummaryRow {
+    employee: EmployeeRef
+    lines: number
+    base: number
+    bonus: number
+    snapshotted: boolean
+}
+
+export interface EDSalesMonth {
+    month: string
+    rate: number
+    records: EDSale[]
+    summary: EDSalesSummaryRow[]
+    total: { base: number; bonus: number }
+    snapshottedEmployeeIds: number[]
+}
+
+export interface EDSaleCandidate {
+    invoiceNumber: string
+    idInSale: number
+    soldAt: string
+    drugCode: string
+    drugName: string
+    batch: string
+    amount: number
+    unit: string
+    unitPrice: number
+    discount: number
+    base: number
+    bonus: number
+    salesman: string
+    cashier: string
+    recipient: EmployeeRef | null
+    recipientSource: "salesman" | "cashier" | ""
+    alreadyRecorded: boolean
+    saleMonth: string
+    salaryMonth: string
+}
+
+export interface EDSaleCandidates {
+    rate: number
+    lines: EDSaleCandidate[]
+    // Per employee, the months whose salary is snapshotted.
+    lockedMonths: { employeeId: number; months: string[] }[]
+}
+
+export interface CreateEDSaleLine {
+    invoiceNumber: string
+    idInSale: number
+    // Only for a line whose salesman or cashier is linked to no employee.
+    employeeId?: number
+}
+
+export interface VmedisAccounts {
+    salesmen: string[]
+    cashiers: string[]
+}
+
+// An error answer of the ED sales API, e.g. code "already_recorded".
+export class EDSaleApiError extends Error {
+    constructor(
+        readonly status: number,
+        readonly code: string,
+        message: string,
+    ) {
+        super(message)
+        this.name = "EDSaleApiError"
+    }
+}
+
+const num = (v: unknown): number => (typeof v === "number" ? v : parseFloat(String(v ?? "0")))
+
+function toRecord(r: Record<string, unknown>): EDSale {
+    return {
+        ...(r as unknown as EDSale),
+        amount: num(r.amount),
+        unitPrice: num(r.unitPrice),
+        discount: num(r.discount),
+        base: num(r.base),
+        bonusRate: num(r.bonusRate),
+        bonus: num(r.bonus),
+        recipientChangedByEmail: (r.recipientChangedByEmail as string | null) ?? null,
+    }
+}
+
+function toMonth(raw: Record<string, unknown>): EDSalesMonth {
+    const total = (raw.total ?? {}) as Record<string, unknown>
+    return {
+        month: String(raw.month),
+        rate: num(raw.rate),
+        records: ((raw.records ?? []) as Record<string, unknown>[]).map(toRecord),
+        summary: ((raw.summary ?? []) as Record<string, unknown>[]).map((s) => ({
+            employee: s.employee as EmployeeRef,
+            lines: num(s.lines),
+            base: num(s.base),
+            bonus: num(s.bonus),
+            snapshotted: Boolean(s.snapshotted),
+        })),
+        total: { base: num(total.base), bonus: num(total.bonus) },
+        snapshottedEmployeeIds: (raw.snapshottedEmployeeIds ?? []) as number[],
+    }
+}
+
+function toCandidates(raw: Record<string, unknown>): EDSaleCandidates {
+    return {
+        rate: num(raw.rate),
+        lines: ((raw.lines ?? []) as Record<string, unknown>[]).map((l) => ({
+            ...(l as unknown as EDSaleCandidate),
+            amount: num(l.amount),
+            unitPrice: num(l.unitPrice),
+            discount: num(l.discount),
+            base: num(l.base),
+            bonus: num(l.bonus),
+        })),
+        lockedMonths: (raw.lockedMonths ?? []) as EDSaleCandidates["lockedMonths"],
+    }
+}
+
+// Calls the ED sales API from the browser and turns an error answer into an
+// EDSaleApiError with its message.
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const res = await fetch(`/api/ed-sales${path}`, {
+        method,
+        headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+    })
+
+    const data = await res.json().catch(() => null)
+    if (!res.ok) {
+        throw new EDSaleApiError(
+            res.status,
+            data?.code ?? "unknown",
+            data?.message ?? `Server menjawab ${res.status}`,
+        )
+    }
+
+    return data as T
+}
+
+// The records whose bonus is paid in the month, on the server.
+export async function getEDSalesMonth(
+    month: string,
+    session?: Session | null,
+): Promise<EDSalesMonth> {
+    const raw = await fetchAPI<Record<string, unknown>>(
+        "GET",
+        `/ed-sales?month=${encodeURIComponent(month)}`,
+        null,
+        { cache: "no-store" },
+        { forHRIS: true, session },
+    )
+    return toMonth(raw)
+}
+
+export async function searchEDSaleCandidates(
+    query: string,
+    from: string,
+    until: string,
+    signal?: AbortSignal,
+): Promise<EDSaleCandidates> {
+    const params = new URLSearchParams({ q: query, from, until })
+    const res = await fetch(`/api/ed-sales/candidates?${params}`, { signal })
+    const data = await res.json().catch(() => null)
+    if (!res.ok) {
+        throw new EDSaleApiError(res.status, data?.code ?? "unknown", data?.message ?? `Server menjawab ${res.status}`)
+    }
+    return toCandidates(data)
+}
+
+export async function createEDSales(lines: CreateEDSaleLine[]): Promise<EDSale[]> {
+    const { records } = await call<{ records: Record<string, unknown>[] }>("POST", "", { lines })
+    return records.map(toRecord)
+}
+
+export async function deleteEDSale(id: number): Promise<void> {
+    await call("DELETE", `/${id}`)
+}
+
+export async function changeEDSaleRecipient(id: number, employeeId: number): Promise<EDSale> {
+    return toRecord(await call<Record<string, unknown>>("PUT", `/${id}/recipient`, { employeeId }))
+}
+
+// The salesmen and cashiers of recent sales, on the server. Empty when they
+// can't be loaded: the employee form still works without suggestions.
+export async function getVmedisAccounts(session?: Session | null): Promise<VmedisAccounts> {
+    try {
+        return await fetchAPI<VmedisAccounts>(
+            "GET",
+            "/ed-sales/vmedis-accounts",
+            null,
+            { cache: "no-store" },
+            { forHRIS: true, session },
+        )
+    } catch (error) {
+        console.error("Failed to load the Vmedis accounts:", error)
+        return { salesmen: [], cashiers: [] }
+    }
+}

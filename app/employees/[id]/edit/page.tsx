@@ -2,6 +2,7 @@ import { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { getEmployee } from "@/lib/api/employee"
 import { getBankAccount } from "@/lib/api/salary"
+import { getVmedisAccounts } from "@/lib/api/ed-sales"
 import { Role } from "@/lib/api/auth"
 import { requireRole } from "@/lib/require-role"
 import { EditEmployeeForm } from "./form"
@@ -26,20 +27,21 @@ export default async function EditEmployeePage({
         notFound()
     }
 
-    const [employee, bankAccount] = await Promise.all([
+    const [employee, bankAccount, vmedisAccounts] = await Promise.all([
         getEmployee(employeeID, session),
         getBankAccount(employeeID, session),
+        getVmedisAccounts(session),
     ])
 
     return (
         <main className="p-4 md:p-10 mx-auto max-w-7xl">
             <PageHeader
                 title="Edit Karyawan"
-                description="Ubah data karyawan, gaji per shift dan rekening bank mereka."
+                description="Ubah data karyawan, gaji per shift, akun Vmedis dan rekening bank mereka."
                 back={{ href: "/employees", label: "Data Karyawan" }}
             />
             <div className="max-w-4xl">
-                <EditEmployeeForm employee={employee} bankAccount={bankAccount} />
+                <EditEmployeeForm employee={employee} bankAccount={bankAccount} vmedisAccounts={vmedisAccounts} />
             </div>
         </main>
     )

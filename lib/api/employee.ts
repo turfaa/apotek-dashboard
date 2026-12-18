@@ -7,6 +7,10 @@ export interface Employee {
     shiftFee: number
     showInAttendances: boolean
     isActive: boolean
+    // The employee's name as Sales and username as Kasir in Vmedis, used to
+    // find who gets the bonus of a Penjualan Barang ED. Null when unlinked.
+    vmedisSalesmanName: string | null
+    vmedisCashierUsername: string | null
     createdAt: Date
     updatedAt: Date
 }
@@ -17,6 +21,8 @@ export interface UnderlyingEmployee {
     shiftFee: string
     showInAttendances: boolean
     isActive?: boolean
+    vmedisSalesmanName?: string | null
+    vmedisCashierUsername?: string | null
     createdAt: string
     updatedAt: string
 }
@@ -52,6 +58,8 @@ export function convertUnderlyingEmployee(
         showInAttendances: underlyingEmployee.showInAttendances,
         // Older HRIS versions do not send isActive yet.
         isActive: underlyingEmployee.isActive ?? true,
+        vmedisSalesmanName: underlyingEmployee.vmedisSalesmanName ?? null,
+        vmedisCashierUsername: underlyingEmployee.vmedisCashierUsername ?? null,
         createdAt: new Date(underlyingEmployee.createdAt),
         updatedAt: new Date(underlyingEmployee.updatedAt),
     }
@@ -96,24 +104,39 @@ export async function createEmployee(
     )
 }
 
-export async function updateEmployee(
-    id: number,
-    name: string,
-    shiftFee: number,
-    showInAttendances: boolean,
-    isActive: boolean,
-    session?: Session | null,
-): Promise<Employee> {
-    const underlyingEmployee = await fetchAPI<UnderlyingEmployee>(
-        "PUT",
-        `/employees/${id}`,
-        { name, shiftFee, showInAttendances, isActive },
-        {},
-        {
-            forHRIS: true,
-            session: session,
-        },
-    )
+export interface UpdateEmployeeRequest {
+    name: string
+    shiftFee: number
+    showInAttendances: boolean
+    isActive: boolean
+    // An empty string unlinks the Vmedis account.
+    vmedisSalesmanName: string
+    vmedisCashierUsername: string
+}
 
-    return convertUnderlyingEmployee(underlyingEmployee)
+// Another employee already has the Vmedis Sales name or Kasir username.
+export class VmedisNameTakenError extends Error {
+    constructor(message: string) {
+        super(message)
+        this.name = "VmedisNameTakenError"
+    }
+}
+
+// Updates the employee from the browser.
+export async function updateEmployee(id: number, request: UpdateEmployeeRequest): Promise<Employee> {
+    const res = await fetch(`/api/employees/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(request),
+    })
+
+    if (res.status === 409) {
+        const data = await res.json().catch(() => null)
+        throw new VmedisNameTakenError(data?.error ?? data?.message ?? "Nama Vmedis sudah dipakai karyawan lain.")
+    }
+    if (!res.ok) {
+        throw new Error(`Failed to update the employee: ${res.status}`)
+    }
+
+    return convertUnderlyingEmployee(await res.json())
 }

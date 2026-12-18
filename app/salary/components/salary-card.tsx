@@ -9,14 +9,21 @@ import {
     TableRow,
 } from "@/components/ui/table"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import Link from "next/link"
+
+// The component apotek-hris adds for Penjualan Barang ED bonuses.
+const ED_SALES_COMPONENT = "Bonus penjualan ED"
 
 export interface SalaryCardProps {
     salary: Salary
     employeeName: string
     monthDisplay: string
+    // Where the "Bonus penjualan ED" component links to: the records it is
+    // made of. Unlinked when absent, as in printed snapshots.
+    edSalesHref?: string
 }
 
-export function SalaryCard({ salary, employeeName, monthDisplay }: SalaryCardProps): React.ReactElement {
+export function SalaryCard({ salary, employeeName, monthDisplay, edSalesHref }: SalaryCardProps): React.ReactElement {
     return (
         <Card>
             <CardHeader className="px-4 sm:px-6">
@@ -40,7 +47,15 @@ export function SalaryCard({ salary, employeeName, monthDisplay }: SalaryCardPro
                         <TableBody>
                             {salary.components.map((component, index) => (
                                 <TableRow key={index}>
-                                    <TableCell>{component.description}</TableCell>
+                                    <TableCell>
+                                        {edSalesHref && component.description.startsWith(ED_SALES_COMPONENT) ? (
+                                            <Link href={edSalesHref} className="text-link underline-offset-4 hover:underline print:no-underline">
+                                                {component.description}
+                                            </Link>
+                                        ) : (
+                                            component.description
+                                        )}
+                                    </TableCell>
                                     <TableCell className="text-right">
                                         {component.multiplier.toLocaleString("id-ID")}
                                     </TableCell>

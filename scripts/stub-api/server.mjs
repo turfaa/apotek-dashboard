@@ -140,7 +140,36 @@ const employees = [
     { id: 2, name: "Budi", shiftFee: "70000", showInAttendances: true, isActive: true },
     { id: 3, name: "Citra", shiftFee: "80000", showInAttendances: false, isActive: true },
     { id: 4, name: "Dewi", shiftFee: "72000", showInAttendances: true, isActive: false },
-].map((e) => ({ ...e, createdAt: iso(daysAgo(365)), updatedAt: iso(daysAgo(30)) }))
+].map((e) => ({ ...e, vmedisSalesmanName: null, vmedisCashierUsername: null, createdAt: iso(daysAgo(365)), updatedAt: iso(daysAgo(30)) }))
+// Vmedis accounts of the employees, for Penjualan Barang ED.
+Object.assign(employees[0], { vmedisSalesmanName: "Andi Sales", vmedisCashierUsername: "kasir.andi" })
+Object.assign(employees[1], { vmedisCashierUsername: "kasir.budi" })
+
+// Like apotek-hris: a blank Vmedis name unlinks, a missing one is kept, and
+// one name belongs to one employee at most.
+function updateEmployee(m, body) {
+    const employee = employees.find((e) => e.id === Number(m[1]))
+    if (!employee || !body?.name) return raw(400, {}, { error: "invalid request" })
+    const links = {}
+    for (const field of ["vmedisSalesmanName", "vmedisCashierUsername"]) {
+        if (body[field] === undefined || body[field] === null) continue
+        const value = String(body[field]).trim()
+        const taken = value !== "" && employees.some(
+            (e) => e.id !== employee.id && (e[field] ?? "").toLowerCase() === value.toLowerCase(),
+        )
+        if (taken) return raw(409, {}, { error: "nama Sales atau username Kasir Vmedis ini sudah dipakai karyawan lain" })
+        links[field] = value === "" ? null : value
+    }
+    Object.assign(employee, {
+        name: body.name,
+        shiftFee: String(body.shiftFee ?? employee.shiftFee),
+        showInAttendances: body.showInAttendances ?? employee.showInAttendances,
+        isActive: body.isActive ?? employee.isActive,
+        ...links,
+        updatedAt: iso(now),
+    })
+    return employee
+}
 
 const attendanceTypes = [
     { id: 1, name: "Masuk", payableType: "working", hasQuota: false },
@@ -246,8 +275,12 @@ const salaryComponents = [
 ]
 
 function salary(employeeID, month) {
+    // January 2025 has a Penjualan Barang ED bonus, for the browser tests.
+    const components = month === "2025-01"
+        ? [...salaryComponents.slice(0, 2), { description: "Bonus penjualan ED", multiplier: "0.1", amount: "300000", total: "30000" }, ...salaryComponents.slice(2)]
+        : salaryComponents
     return {
-        components: salaryComponents,
+        components,
         totalWithoutDebt: "4500000",
         total: "4300000",
         extraInfos: [{ id: 1, employeeID, month, title: "Catatan", description: "Data stub", createdAt: iso(now) }],
@@ -1431,7 +1464,202 @@ const vmedis = [
     ["GET", /^\/v2\/rejected-drugs\/(\d+)\/form$/, (m) => rejectedDrugForm(rejectedDrugs.find((d) => d.id === Number(m[1])))],
 ]
 
+// ---------------------------------------------------------------------------
+// Penjualan Barang ED (apotek-hris /v1/ed-sales), kept in memory. Recent
+// candidate lines are for clicking through; January 2025 is fixed, for the
+// browser tests.
+// ---------------------------------------------------------------------------
+
+const ED_RATE = 0.1
+const monthOf = (d) => jakartaDate(d).slice(0, 7)
+const nextMonth = (month) => {
+    const [y, m] = month.split("-").map(Number)
+    return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`
+}
+// Months whose salary is snapshotted, per employee: Budi's current month and
+// Citra's January 2025.
+const edLockedMonths = new Map([[2, [currentMonth]], [3, ["2025-01"]], [1, ["2024-12"]]])
+const edSalaryMonth = (employeeID, saleMonth) => {
+    let month = saleMonth
+    while ((edLockedMonths.get(employeeID) ?? []).includes(month)) month = nextMonth(month)
+    return month
+}
+
+// Discounted sale lines, as the Vmedis proxy has them.
+const edLine = (invoiceNumber, idInSale, soldAt, drugName, amount, unitPrice, discount, salesman, cashier) => ({
+    invoiceNumber, idInSale, soldAt: iso(soldAt), drugCode: `ED${idInSale}${invoiceNumber.slice(-3)}`, drugName,
+    batch: `B-${idInSale}${invoiceNumber.slice(-2)}`, amount, unit: "Strip", unitPrice, discount, salesman, cashier,
+})
+const edSaleLines = [
+    edLine("INV/STUB/0001", 1, daysAgo(1), "Obat Contoh A 500 mg", 2, 20000, 10000, "Andi Sales", "kasir.andi"),
+    edLine("INV/STUB/0002", 1, daysAgo(2), "Obat Contoh B Sirup", 1, 35000, 7000, "", "kasir.budi"),
+    edLine("INV/STUB/0003", 2, daysAgo(3), "Obat Contoh C Salep", 3, 15000, 9000, "Sales Lama", "kasir.andi"),
+    edLine("INV/STUB/0004", 1, daysAgo(4), "Obat Contoh D Tetes", 1, 50000, 25000, "Andi Sales", "kasir.andi"),
+    edLine("INV/STUB/0006", 3, daysAgo(5), "Obat Contoh J Puyer", 1, 12000, 2000, "", "kasir.lama"),
+    edLine("INV/STUB/0005", 1, daysAgo(12), "Obat Contoh E Kapsul", 4, 10000, 8000, "Andi Sales", "kasir.andi"),
+    edLine("INV/2501/0101", 1, new Date("2025-01-10T03:00:00Z"), "Obat Contoh F Tablet", 2, 15000, 6000, "Andi Sales", "kasir.andi"),
+    edLine("INV/2412/0201", 1, new Date("2024-12-20T03:00:00Z"), "Obat Contoh G Krim", 1, 40000, 20000, "Andi Sales", "kasir.andi"),
+    edLine("INV/2501/0301", 2, new Date("2025-01-15T07:30:00Z"), "Obat Contoh H Sirup", 1, 30000, 6000, "", "kasir.budi"),
+    edLine("INV/2501/0401", 1, new Date("2025-01-08T02:00:00Z"), "Obat Contoh I Salep", 2, 25000, 10000, "Sales Lama", "kasir.andi"),
+]
+const edBase = (l) => l.unitPrice * l.amount - l.discount
+const edRecipient = (l) => {
+    const by = (field, value) => employees.find((e) => (e[field] ?? "").toLowerCase() === value.trim().toLowerCase())
+    if (l.salesman.trim() !== "") {
+        const e = by("vmedisSalesmanName", l.salesman)
+        return e ? { employee: e, source: "salesman" } : null
+    }
+    const e = by("vmedisCashierUsername", l.cashier)
+    return e ? { employee: e, source: "cashier" } : null
+}
+const ref = (e) => ({ id: e.id, name: e.name })
+
+let nextEDSaleID = 500
+const edSales = []
+// A fixture recorded before its month was snapshotted gives its salary month.
+function recordEDSale(line, employee, source, actor, createdAt = now, salaryMonth = undefined) {
+    const base = edBase(line)
+    const saleMonth = monthOf(line.soldAt)
+    const record = {
+        id: nextEDSaleID++, employee: ref(employee), recipientSource: source,
+        invoiceNumber: line.invoiceNumber, idInSale: line.idInSale, soldAt: line.soldAt,
+        saleMonth, salaryMonth: salaryMonth ?? edSalaryMonth(employee.id, saleMonth),
+        drugCode: line.drugCode, drugName: line.drugName, batch: line.batch,
+        amount: String(line.amount), unit: line.unit, unitPrice: String(line.unitPrice), discount: String(line.discount),
+        base: String(base), bonusRate: String(ED_RATE), bonus: String(Math.ceil(base * ED_RATE)),
+        vmedisSalesman: line.salesman, vmedisCashier: line.cashier,
+        createdByEmail: actor.email, createdByName: actor.name, createdAt: iso(createdAt),
+        recipientChangedByEmail: null, deleted: false,
+    }
+    edSales.push(record)
+    return record
+}
+const edLineByKey = (invoiceNumber, idInSale) =>
+    edSaleLines.find((l) => l.invoiceNumber === invoiceNumber && l.idInSale === Number(idInSale))
+const edLocked = (r) => (edLockedMonths.get(r.employee.id) ?? []).includes(r.salaryMonth)
+const edView = ({ deleted: _deleted, ...r }) => ({ ...r, locked: edLocked(r) })
+const edActive = () => edSales.filter((r) => !r.deleted)
+const stubActor = { email: "staff@example.com", name: "Staf Contoh" }
+recordEDSale(edLineByKey("INV/2501/0101", 1), employees[0], "salesman", stubActor, new Date("2025-01-10T04:00:00Z"))
+// Sold in December 2024, whose salary of Andi is snapshotted: paid in January.
+recordEDSale(edLineByKey("INV/2412/0201", 1), employees[0], "salesman", stubActor, new Date("2024-12-21T04:00:00Z"))
+recordEDSale(edLineByKey("INV/2501/0301", 2), employees[1], "cashier", stubActor, new Date("2025-01-15T08:00:00Z"))
+// Citra's January 2025 salary is snapshotted: locked.
+recordEDSale(edLineByKey("INV/2501/0401", 1), employees[2], "manual", stubActor, new Date("2025-01-08T03:00:00Z"), "2025-01")
+
+const edError = (status, code, message, invoiceNumber) => raw(status, {}, { code, message, ...(invoiceNumber ? { invoiceNumber } : {}) })
+const edActorOf = (headers) => headers["x-email"]
+    ? { email: headers["x-email"], name: headers["x-name"] ? decodeURIComponent(headers["x-name"]) : headers["x-email"] }
+    : null
+
+function listEDSales(_m, _b, q) {
+    const month = q.get("month") ?? currentMonth
+    const records = edActive().filter((r) => r.salaryMonth === month).sort((a, b) => b.soldAt.localeCompare(a.soldAt)).map(edView)
+    const byEmployee = new Map()
+    for (const r of records) {
+        const row = byEmployee.get(r.employee.id) ?? { employee: r.employee, lines: 0, base: 0, bonus: 0 }
+        row.lines++
+        row.base += Number(r.base)
+        row.bonus += Number(r.bonus)
+        byEmployee.set(r.employee.id, row)
+    }
+    const snapshotted = employees.filter((e) => (edLockedMonths.get(e.id) ?? []).includes(month)).map((e) => e.id)
+    const summary = [...byEmployee.values()]
+        .sort((a, b) => a.employee.name.localeCompare(b.employee.name))
+        .map((s) => ({ ...s, base: String(s.base), bonus: String(s.bonus), snapshotted: snapshotted.includes(s.employee.id) }))
+    return {
+        month, rate: String(ED_RATE), records, summary,
+        total: { base: String(summary.reduce((t, s) => t + Number(s.base), 0)), bonus: String(summary.reduce((t, s) => t + Number(s.bonus), 0)) },
+        snapshottedEmployeeIds: snapshotted,
+    }
+}
+
+function edCandidates(_m, _b, q) {
+    const from = q.get("from") ?? jakartaDate(daysAgo(6))
+    const until = q.get("until") ?? jakartaDate(now)
+    const days = (new Date(until) - new Date(from)) / (24 * 60 * 60 * 1000)
+    if (!(days >= 0) || days > 31) return edError(400, "invalid_range", "Rentang tanggal paling lama 31 hari.")
+    const term = (q.get("q") ?? "").trim().toLowerCase()
+    const lines = edSaleLines
+        .filter((l) => jakartaDate(l.soldAt) >= from && jakartaDate(l.soldAt) <= until && l.discount > 0)
+        .filter((l) => term === "" || l.drugName.toLowerCase().includes(term) || l.invoiceNumber.toLowerCase().includes(term))
+        .sort((a, b) => b.soldAt.localeCompare(a.soldAt))
+        .map((l) => {
+            const recipient = edRecipient(l)
+            const saleMonth = monthOf(l.soldAt)
+            return {
+                ...l, amount: String(l.amount), unitPrice: String(l.unitPrice), discount: String(l.discount),
+                base: String(edBase(l)), bonus: String(Math.ceil(edBase(l) * ED_RATE)),
+                recipient: recipient ? ref(recipient.employee) : null, recipientSource: recipient?.source ?? "",
+                alreadyRecorded: edActive().some((r) => r.invoiceNumber === l.invoiceNumber && r.idInSale === l.idInSale),
+                saleMonth, salaryMonth: recipient ? edSalaryMonth(recipient.employee.id, saleMonth) : saleMonth,
+            }
+        })
+    return {
+        rate: String(ED_RATE), lines,
+        lockedMonths: [...edLockedMonths].map(([employeeId, months]) => ({ employeeId, months })),
+    }
+}
+
+// Like apotek-hris: every line is checked first, then all are saved.
+function createEDSales(_m, body, _q, headers) {
+    const actor = edActorOf(headers)
+    if (!actor) return edError(400, "missing_email", "X-Email wajib diisi.")
+    const lines = body?.lines ?? []
+    if (lines.length === 0) return edError(400, "invalid_request", "Pilih minimal satu baris.")
+    const planned = []
+    for (const l of lines) {
+        const line = edLineByKey(l.invoiceNumber, l.idInSale)
+        if (!line) return edError(400, "line_not_found", "Baris penjualan tidak ditemukan.", l.invoiceNumber)
+        if (line.discount <= 0) return edError(400, "not_discounted", "Baris ini tidak diberi diskon.", l.invoiceNumber)
+        if (edActive().some((r) => r.invoiceNumber === line.invoiceNumber && r.idInSale === line.idInSale)) {
+            return edError(409, "already_recorded", `Faktur ${line.invoiceNumber} sudah dicatat.`, l.invoiceNumber)
+        }
+        const resolved = edRecipient(line)
+        if (resolved && l.employeeId) return edError(400, "recipient_resolved", "Penerima bonus sudah ditentukan dari Vmedis.", l.invoiceNumber)
+        if (!resolved && !l.employeeId) return edError(400, "recipient_required", "Pilih penerima bonus.", l.invoiceNumber)
+        const employee = resolved?.employee ?? employees.find((e) => e.id === l.employeeId)
+        if (!employee) return edError(400, "employee_not_found", "Karyawan tidak ditemukan.", l.invoiceNumber)
+        planned.push([line, employee, resolved?.source ?? "manual"])
+    }
+    return { records: planned.map(([line, employee, source]) => edView(recordEDSale(line, employee, source, actor))) }
+}
+
+function deleteEDSaleRoute(m, _b, _q, headers) {
+    if (!edActorOf(headers)) return edError(400, "missing_email", "X-Email wajib diisi.")
+    const record = edActive().find((r) => r.id === Number(m[1]))
+    if (!record) return edError(404, "not_found", "Penjualan ED tidak ditemukan.")
+    if (edLocked(record)) return edError(409, "snapshot_exists", "Gaji bulan ini sudah di-snapshot.")
+    record.deleted = true
+    return { message: "ok" }
+}
+
+function changeEDSaleRecipientRoute(m, body, _q, headers) {
+    const actor = edActorOf(headers)
+    if (!actor) return edError(400, "missing_email", "X-Email wajib diisi.")
+    const record = edActive().find((r) => r.id === Number(m[1]))
+    if (!record) return edError(404, "not_found", "Penjualan ED tidak ditemukan.")
+    if (edLocked(record)) return edError(409, "snapshot_exists", "Gaji bulan ini sudah di-snapshot.")
+    const employee = employees.find((e) => e.id === body?.employeeId)
+    if (!employee) return edError(400, "employee_not_found", "Karyawan tidak ditemukan.")
+    Object.assign(record, {
+        employee: ref(employee), recipientChangedByEmail: actor.email,
+        salaryMonth: edSalaryMonth(employee.id, record.saleMonth),
+    })
+    return edView(record)
+}
+
 const hris = [
+    ["GET", /^\/v1\/ed-sales$/, listEDSales],
+    ["POST", /^\/v1\/ed-sales$/, createEDSales],
+    ["GET", /^\/v1\/ed-sales\/candidates$/, edCandidates],
+    ["GET", /^\/v1\/ed-sales\/vmedis-accounts$/, () => ({
+        salesmen: [...new Set(edSaleLines.map((l) => l.salesman).filter(Boolean))].sort(),
+        cashiers: [...new Set(edSaleLines.map((l) => l.cashier).filter(Boolean))].sort(),
+    })],
+    ["DELETE", /^\/v1\/ed-sales\/(\d+)$/, deleteEDSaleRoute],
+    ["PUT", /^\/v1\/ed-sales\/(\d+)\/recipient$/, changeEDSaleRecipientRoute],
+    ["PUT", /^\/v1\/employees\/(\d+)$/, updateEmployee],
     ["GET", /^\/v1\/employees$/, () => employees],
     ["GET", /^\/v1\/employees\/(\d+)$/, (m) => employees.find((e) => e.id === Number(m[1])) ?? employees[0]],
     ["GET", /^\/v1\/work-types$/, () => workTypes],

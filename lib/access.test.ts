@@ -39,3 +39,36 @@ test("invoice APIs are ADMIN only and reach the v2 endpoints", () => {
     // The per-drug sales endpoint next to it stays open to STAFF.
     assert.equal(isApiAllowed("/api/sales/drugs/PCT500/last", "GET", Role.STAFF), true)
 })
+
+test("Penjualan Barang ED: ADMIN and STAFF use it; only ADMIN changes a recipient", () => {
+    for (const role of [Role.ADMIN, Role.STAFF]) {
+        assert.equal(isPageAllowed("/ed-sales", role), true, role)
+        assert.equal(isApiAllowed("/api/ed-sales", "GET", role), true, role)
+        assert.equal(isApiAllowed("/api/ed-sales", "POST", role), true, role)
+        assert.equal(isApiAllowed("/api/ed-sales/candidates", "GET", role), true, role)
+        assert.equal(isApiAllowed("/api/ed-sales/12", "DELETE", role), true, role)
+    }
+    for (const role of [Role.RESELLER, Role.GUEST]) {
+        assert.equal(isPageAllowed("/ed-sales", role), false, role)
+        assert.equal(isApiAllowed("/api/ed-sales", "GET", role), false, role)
+    }
+
+    assert.equal(isApiAllowed("/api/ed-sales/12/recipient", "PUT", Role.ADMIN), true)
+    for (const role of nonAdmins) {
+        for (const path of [
+            "/api/ed-sales/12/recipient",
+            "/api/ed-sales//12/recipient",
+            "/api/ed-sales/12//recipient",
+            "/api/ed-sales/12/recipient/",
+        ]) {
+            assert.equal(isApiAllowed(path, "PUT", role), false, `${path} as ${role}`)
+        }
+        assert.equal(isApiAllowed("/api/ed-sales/vmedis-accounts", "GET", role), false, role)
+    }
+
+    const recipient = findApiRule("/api/ed-sales/12/recipient")!
+    assert.equal(apiTargetPath(recipient, "/api/ed-sales/12/recipient"), "/v1/ed-sales/12/recipient")
+    assert.equal(apiTargetPath(recipient, "/api/ed-sales//12/recipient/"), "/v1/ed-sales/12/recipient/")
+    const list = findApiRule("/api/ed-sales/candidates")!
+    assert.equal(apiTargetPath(list, "/api/ed-sales/candidates"), "/v1/ed-sales/candidates")
+})

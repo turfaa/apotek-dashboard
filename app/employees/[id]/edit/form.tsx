@@ -17,7 +17,8 @@ import {
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { RupiahInput } from "@/components/rupiah-input"
-import { Employee, updateEmployee } from "@/lib/api/employee"
+import { Employee, updateEmployee, VmedisNameTakenError } from "@/lib/api/employee"
+import { VmedisAccounts } from "@/lib/api/ed-sales"
 import { BankAccount, SalaryApiError } from "@/lib/api/salary"
 import { toast } from "sonner"
 import {
@@ -37,6 +38,8 @@ const formSchema = z.object({
     }),
     showInAttendances: z.boolean(),
     isActive: z.boolean(),
+    vmedisSalesmanName: z.string().max(200, { message: "Maksimal 200 karakter." }),
+    vmedisCashierUsername: z.string().max(200, { message: "Maksimal 200 karakter." }),
     ...bankAccountFields,
 }).superRefine(refineBankAccount)
 
@@ -44,9 +47,11 @@ interface EditEmployeeFormProps {
     employee: Employee
     // The employee's bank account for salary transfers, null when none.
     bankAccount: BankAccount | null
+    // Names in recent sales, suggested for the Vmedis fields.
+    vmedisAccounts: VmedisAccounts
 }
 
-export function EditEmployeeForm({ employee, bankAccount }: EditEmployeeFormProps) {
+export function EditEmployeeForm({ employee, bankAccount, vmedisAccounts }: EditEmployeeFormProps) {
     const router = useRouter()
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
@@ -55,20 +60,30 @@ export function EditEmployeeForm({ employee, bankAccount }: EditEmployeeFormProp
             shiftFee: employee.shiftFee,
             showInAttendances: employee.showInAttendances,
             isActive: employee.isActive,
+            vmedisSalesmanName: employee.vmedisSalesmanName ?? "",
+            vmedisCashierUsername: employee.vmedisCashierUsername ?? "",
             ...bankAccountDefaults(bankAccount),
         },
     })
 
     async function onSubmit(values: z.infer<typeof formSchema>) {
         try {
-            await updateEmployee(
-                employee.id,
-                values.name,
-                values.shiftFee,
-                values.showInAttendances,
-                values.isActive,
-            )
+            await updateEmployee(employee.id, {
+                name: values.name,
+                shiftFee: values.shiftFee,
+                showInAttendances: values.showInAttendances,
+                isActive: values.isActive,
+                vmedisSalesmanName: values.vmedisSalesmanName.trim(),
+                vmedisCashierUsername: values.vmedisCashierUsername.trim(),
+            })
         } catch (error) {
+            if (error instanceof VmedisNameTakenError) {
+                const message = "Nama sudah dipakai karyawan lain."
+                form.setError("vmedisSalesmanName", { message })
+                form.setError("vmedisCashierUsername", { message })
+                toast.error("Gagal memperbarui data karyawan", { description: error.message })
+                return
+            }
             toast.error("Gagal memperbarui data karyawan")
             console.error(error)
             return
@@ -169,6 +184,47 @@ export function EditEmployeeForm({ employee, bankAccount }: EditEmployeeFormProp
                                         onCheckedChange={field.onChange}
                                     />
                                 </FormControl>
+                            </FormItem>
+                        )}
+                    />
+                </FormSection>
+                <FormSection
+                    title="Akun Vmedis"
+                    description="Untuk Penjualan Barang ED: bonus penjualan diberikan ke karyawan yang namanya tercatat sebagai Sales (atau Kasir bila Sales kosong) di Vmedis."
+                >
+                    <FormField
+                        control={form.control}
+                        name="vmedisSalesmanName"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Nama Sales di Vmedis</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="Kosongkan bila tidak ada" autoComplete="off" list="vmedis-salesmen" {...field} />
+                                </FormControl>
+                                <datalist id="vmedis-salesmen">
+                                    {vmedisAccounts.salesmen.map((name) => (
+                                        <option key={name} value={name} />
+                                    ))}
+                                </datalist>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="vmedisCashierUsername"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Username Kasir di Vmedis</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="Kosongkan bila tidak ada" autoComplete="off" list="vmedis-cashiers" {...field} />
+                                </FormControl>
+                                <datalist id="vmedis-cashiers">
+                                    {vmedisAccounts.cashiers.map((name) => (
+                                        <option key={name} value={name} />
+                                    ))}
+                                </datalist>
+                                <FormMessage />
                             </FormItem>
                         )}
                     />
