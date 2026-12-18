@@ -1,6 +1,6 @@
 "use client"
 
-import { Loader2, Plus, Search, X } from "lucide-react"
+import { Loader2, Plus, RefreshCw, Search, X } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { use, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
@@ -25,11 +25,13 @@ import {
     searchEDSaleCandidates,
 } from "@/lib/api/ed-sales"
 import { Employee } from "@/lib/api/employee"
+import { getSalesSync, SalesSyncError, syncSales } from "@/lib/api/sales-sync"
 import {
     candidateKey,
     candidateSourceLabel,
     dayLabel,
     discountLabel,
+    jakartaDay,
     presetRange,
     RANGE_PRESETS,
     RangePreset,
@@ -47,6 +49,8 @@ export interface AddEDSaleProps {
     // YYYY-MM-DD in Jakarta.
     today: string
 }
+
+type Sync = { state: "idle" } | { state: "running" } | { state: "failed"; message: string }
 
 type Result =
     | { state: "loading" }
@@ -73,6 +77,21 @@ export function AddEDSale({ employeesPromise, today }: AddEDSaleProps): React.Re
     const [failure, setFailure] = useState<string | null>(null)
     const busy = useRef(false)
     const opener = useRef<HTMLButtonElement>(null)
+    // Re-sync of today's sales from Vmedis, for a sale made since the last
+    // scheduled dump.
+    const [sync, setSync] = useState<Sync>({ state: "idle" })
+    const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
+    const syncAbort = useRef<AbortController | null>(null)
+
+    useEffect(() => {
+        if (!open) return
+        const controller = new AbortController()
+        // Only to show how fresh the data is: a failure shows nothing.
+        getSalesSync(controller.signal)
+            .then((status) => setLastSyncedAt(status.lastSyncedAt))
+            .catch(() => {})
+        return () => controller.abort()
+    }, [open])
 
     useEffect(() => {
         if (!open) return
@@ -110,6 +129,9 @@ export function AddEDSale({ employeesPromise, today }: AddEDSaleProps): React.Re
 
     const close = () => {
         if (busy.current) return
+        syncAbort.current?.abort()
+        syncAbort.current = null
+        setSync({ state: "idle" })
         setOpen(false)
         setQuery("")
         setPreset("7 hari terakhir")
@@ -128,6 +150,51 @@ export function AddEDSale({ employeesPromise, today }: AddEDSaleProps): React.Re
             return next
         })
     }
+
+    const resync = async () => {
+        // A click while someone else's sync runs joins it on the proxy.
+        if (syncAbort.current !== null) return
+        const controller = new AbortController()
+        syncAbort.current = controller
+        setSync({ state: "running" })
+        try {
+            const syncedAt = await syncSales(controller.signal)
+            if (controller.signal.aborted) return
+            setLastSyncedAt(syncedAt)
+            setSync({ state: "idle" })
+            // Search again with the fresh sales; ticked lines stay ticked.
+            setAttempt((a) => a + 1)
+            toast.success("Data penjualan diperbarui dari Vmedis")
+        } catch (error) {
+            if (controller.signal.aborted) return
+            console.error("Failed to sync the sales:", error)
+            setSync({
+                state: "failed",
+                message:
+                    error instanceof SalesSyncError ? error.message : "Gagal memperbarui data penjualan. Coba lagi.",
+            })
+        } finally {
+            if (syncAbort.current === controller) syncAbort.current = null
+        }
+    }
+
+    const syncButton = (
+        <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-11 shrink-0 md:h-8"
+            disabled={sync.state === "running" || saving}
+            onClick={() => void resync()}
+        >
+            {sync.state === "running" ? (
+                <Loader2 className="animate-spin" aria-hidden />
+            ) : (
+                <RefreshCw aria-hidden />
+            )}
+            {sync.state === "running" ? "Memperbarui…" : "Perbarui dari Vmedis"}
+        </Button>
+    )
 
     const save = async () => {
         if (busy.current || selected.length === 0 || missingRecipient.length > 0) return
@@ -252,9 +319,24 @@ export function AddEDSale({ employeesPromise, today }: AddEDSaleProps): React.Re
                         <p className="text-xs text-muted-foreground">
                             {withoutDiscount
                                 ? "Semua baris obat muncul, termasuk yang tidak diberi diskon."
-                                : "Hanya baris obat yang diberi diskon yang muncul."}{" "}
-                            Data penjualan diperbarui tiap 15 menit dari Vmedis.
+                                : "Hanya baris obat yang diberi diskon yang muncul."}
                         </p>
+                        <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/60 px-3 py-2">
+                            <p aria-live="polite" className="min-w-0 text-xs text-muted-foreground">
+                                {sync.state === "running" ? (
+                                    "Mengambil penjualan hari ini dari Vmedis. Biasanya kurang dari semenit…"
+                                ) : sync.state === "failed" ? (
+                                    <span className="text-destructive">{sync.message}</span>
+                                ) : (
+                                    <>
+                                        Data diperbarui otomatis tiap 15 menit
+                                        {lastSyncedAt !== null && ` · terakhir ${syncedLabel(lastSyncedAt, today)}`}.
+                                        Penjualan barusan belum muncul? Perbarui sekarang.
+                                    </>
+                                )}
+                            </p>
+                            {syncButton}
+                        </div>
                     </div>
 
                     <div
@@ -353,6 +435,12 @@ export function AddEDSale({ employeesPromise, today }: AddEDSaleProps): React.Re
             </Sheet>
         </>
     )
+}
+
+// "14.20" today, "17 Des 14.20" on another day (Jakarta).
+function syncedLabel(iso: string, today: string): string {
+    const time = timeLabel(iso)
+    return jakartaDay(iso) === today ? time : `${dayLabel(iso)} ${time}`
 }
 
 export function AddEDSaleFallback(): React.ReactElement {

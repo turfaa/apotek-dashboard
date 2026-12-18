@@ -40,6 +40,21 @@ test("invoice APIs are ADMIN only and reach the v2 endpoints", () => {
     assert.equal(isApiAllowed("/api/sales/drugs/PCT500/last", "GET", Role.STAFF), true)
 })
 
+test("ADMIN and STAFF can re-sync today's sales; others can't", () => {
+    const rule = findApiRule("/api/sales/sync")
+    assert.ok(rule)
+    assert.equal(rule.backend, "vmedis")
+    assert.equal(apiTargetPath(rule, "/api/sales/sync"), "/v1/sales/sync")
+    for (const role of [Role.ADMIN, Role.STAFF]) {
+        assert.equal(isApiAllowed("/api/sales/sync", "POST", role), true, role)
+        assert.equal(isApiAllowed("/api/sales/sync", "GET", role), true, role)
+    }
+    for (const role of [Role.RESELLER, Role.GUEST]) {
+        assert.equal(isApiAllowed("/api/sales/sync", "POST", role), false, role)
+        assert.equal(isApiAllowed("/api/sales/sync", "GET", role), false, role)
+    }
+})
+
 test("Penjualan Barang ED: ADMIN and STAFF use it; only ADMIN changes a recipient", () => {
     for (const role of [Role.ADMIN, Role.STAFF]) {
         assert.equal(isPageAllowed("/ed-sales", role), true, role)

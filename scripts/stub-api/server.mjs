@@ -1385,6 +1385,8 @@ const vmedis = [
         : { drugs: drugsV2(roleOfEmail(headers["x-email"])) }],
     ["GET", /^\/v1\/drugs\/to-stock-opname\/?$/, () => ({ drugs: drugsV1 })],
     ["GET", /^\/v1\/sales\/statistics$/, salesStatistics],
+    ["GET", /^\/v1\/sales\/sync$/, () => salesSyncStatus()],
+    ["POST", /^\/v1\/sales\/sync$/, startSalesSync],
     ["GET", /^\/v1\/sales\/drugs$/, () => ({ drugs: drugsV1.map((drug, i) => ({ drug, occurrences: 3 + i, totalAmount: 50000 * (i + 1) })) })],
     ["GET", /^\/v2\/sales\/drugs\/[^/]+\/last$/, () => table(["Tanggal", "Jumlah", "Harga"], [[ymd(daysAgo(1)), "2 Strip", "Rp 11.000"]])],
     ["GET", /^\/v2\/procurements\/drugs\/[^/]+\/last$/, () => table(["Tanggal", "Supplier", "Jumlah"], [[ymd(daysAgo(7)), "PT Sumber Sehat", "5 Box"]])],
@@ -1469,6 +1471,27 @@ const vmedis = [
 // candidate lines are for clicking through; January 2025 is fixed, for the
 // browser tests.
 // ---------------------------------------------------------------------------
+
+// On-demand sales sync (vmedis /v1/sales/sync): a run "takes" 3 seconds.
+// Within a minute of the last sync nothing starts, like the proxy.
+const salesSync = { startedAt: null, lastSyncedAt: new Date(now.getTime() - 9 * 60 * 1000) }
+const salesSyncStatus = () => {
+    if (salesSync.startedAt && Date.now() - salesSync.startedAt.getTime() >= 3000) {
+        salesSync.lastSyncedAt = new Date()
+        salesSync.startedAt = null
+    }
+    return {
+        running: salesSync.startedAt !== null,
+        startedAt: salesSync.startedAt && iso(salesSync.startedAt),
+        lastSyncedAt: iso(salesSync.lastSyncedAt),
+    }
+}
+function startSalesSync() {
+    const status = salesSyncStatus()
+    if (!status.running && Date.now() - salesSync.lastSyncedAt.getTime() < 60_000) return status
+    if (!status.running) salesSync.startedAt = new Date(Math.floor(Date.now() / 1000) * 1000)
+    return raw(202, {}, salesSyncStatus())
+}
 
 const ED_RATE = 0.1
 const monthOf = (d) => jakartaDate(d).slice(0, 7)
