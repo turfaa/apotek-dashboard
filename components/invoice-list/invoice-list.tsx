@@ -32,6 +32,8 @@ import { cn } from "@/lib/utils"
 import { FilterPopover } from "./filter-popover"
 import { DetailLink, InvoiceDetail } from "./invoice-detail"
 import { useIsPhone } from "./use-media-query"
+import { VmedisDumpControl } from "./vmedis-dump-control"
+import { DumpKind } from "@/lib/vmedis-dump"
 
 const pageSizes = [25, 50, 100, 200]
 const defaultPageSize = 50
@@ -52,6 +54,8 @@ export interface InvoiceListProps {
         record: RecordDetail,
         range: { from: string; until: string },
     ) => DetailLink[]
+    /** Lets the page's dates be dumped again from Vmedis (and stopped). */
+    dump?: DumpKind
 }
 
 export function InvoiceList({
@@ -60,6 +64,7 @@ export function InvoiceList({
     searchPlaceholder,
     listName,
     detailLinks,
+    dump,
 }: InvoiceListProps): React.ReactElement {
     const searchParams = useSearchParams()
     // Captured once per mount, like the date range picker's own default.
@@ -192,6 +197,15 @@ export function InvoiceList({
                         terbaru mungkin belum muncul.
                     </AlertDescription>
                 </Alert>
+            )}
+
+            {dump && !isPrintMode && (
+                <VmedisDumpControl
+                    kind={dump}
+                    from={from}
+                    until={until}
+                    onDumped={() => void retry()}
+                />
             )}
 
             {data ? <Stats stats={data.summary} /> : !error && <StatsFallback />}

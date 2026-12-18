@@ -55,6 +55,21 @@ test("ADMIN and STAFF can re-sync today's sales; others can't", () => {
     }
 })
 
+test("only ADMIN dumps the procurements of Daftar Faktur Pembelian", () => {
+    const rule = findApiRule("/api/procurements/dump")
+    assert.ok(rule)
+    assert.equal(apiTargetPath(rule, "/api/procurements/dump"), "/v1/procurements/dump")
+    for (const method of ["GET", "POST", "DELETE"]) {
+        assert.equal(isApiAllowed("/api/procurements/dump", method, Role.ADMIN), true, method)
+        for (const role of [Role.STAFF, Role.RESELLER, Role.GUEST]) {
+            assert.equal(isApiAllowed("/api/procurements/dump", method, role), false, `${role} ${method}`)
+        }
+    }
+    for (const role of [Role.ADMIN, Role.STAFF]) {
+        assert.equal(isApiAllowed("/api/sales/dump", "DELETE", role), true, role)
+    }
+})
+
 test("Penjualan Barang ED: ADMIN and STAFF use it; only ADMIN changes a recipient", () => {
     for (const role of [Role.ADMIN, Role.STAFF]) {
         assert.equal(isPageAllowed("/ed-sales", role), true, role)

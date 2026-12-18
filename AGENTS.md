@@ -237,6 +237,12 @@ runtime only, and only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set):
 - In production, server-side `console.*` writes one JSON line per call with
   the active span's `trace_id`/`span_id` (`lib/json-console.ts`); pass one plain
   object to log fields. `onRequestError` logs uncaught errors through it.
+- **Trace every heavy function** on the server side: one that calls the
+  network (the backends, any HTTP) or calls another heavy function gets its own
+  span (`trace.getTracer(...).startActiveSpan`), with attributes explaining the
+  work (inputs such as dates and IDs, results such as counts), its error
+  recorded (`span.recordException`, error status) and `span.end()` in a
+  `finally`. Never put secrets, cookies or request bodies in attributes.
 - Request rate/error/latency metrics are derived from the spans by the
   collector. Cluster side: `docs/observability.md` in turfaa/deployments.
 

@@ -140,6 +140,15 @@ export const apiRules: ApiRule[] = [
         write: ADMIN,
     },
     {
+        // Dump the procurements of Daftar Faktur Pembelian's dates from
+        // Vmedis now (POST), poll its status (GET) and stop it (DELETE).
+        source: "/api/procurements/dump",
+        backend: "vmedis",
+        target: "/v1/procurements/dump",
+        read: ADMIN,
+        write: ADMIN,
+    },
+    {
         // Daftar Faktur Pembelian: list and detail.
         source: "/api/procurements/invoices",
         backend: "vmedis",
@@ -228,8 +237,9 @@ export const apiRules: ApiRule[] = [
         write: ADMIN,
     },
     {
-        // Re-sync today's sales from Vmedis now (POST) and poll its status
-        // (GET), so staff adding ED sales needn't wait for the scheduled dump.
+        // Dump sales from Vmedis now (POST: today, for ED sales, or the
+        // dates of Daftar Penjualan), poll its status (GET) and stop it
+        // (DELETE).
         source: "/api/sales/dump",
         backend: "vmedis",
         target: "/v1/sales/dump",

@@ -1385,8 +1385,12 @@ const vmedis = [
         : { drugs: drugsV2(roleOfEmail(headers["x-email"])) }],
     ["GET", /^\/v1\/drugs\/to-stock-opname\/?$/, () => ({ drugs: drugsV1 })],
     ["GET", /^\/v1\/sales\/statistics$/, salesStatistics],
-    ["GET", /^\/v1\/sales\/dump$/, () => salesSyncStatus()],
-    ["POST", /^\/v1\/sales\/dump$/, startSalesSync],
+    ["GET", /^\/v1\/sales\/dump$/, () => dumpAnswer(dumps.sales)],
+    ["POST", /^\/v1\/sales\/dump$/, (_m, _b, q) => startDump(dumps.sales, q)],
+    ["DELETE", /^\/v1\/sales\/dump$/, () => stopDump(dumps.sales)],
+    ["GET", /^\/v1\/procurements\/dump$/, () => dumpAnswer(dumps.procurements)],
+    ["POST", /^\/v1\/procurements\/dump$/, (_m, _b, q) => startDump(dumps.procurements, q)],
+    ["DELETE", /^\/v1\/procurements\/dump$/, () => stopDump(dumps.procurements)],
     ["GET", /^\/v1\/sales\/drugs$/, () => ({ drugs: drugsV1.map((drug, i) => ({ drug, occurrences: 3 + i, totalAmount: 50000 * (i + 1) })) })],
     ["GET", /^\/v2\/sales\/drugs\/[^/]+\/last$/, () => table(["Tanggal", "Jumlah", "Harga"], [[ymd(daysAgo(1)), "2 Strip", "Rp 11.000"]])],
     ["GET", /^\/v2\/procurements\/drugs\/[^/]+\/last$/, () => table(["Tanggal", "Supplier", "Jumlah"], [[ymd(daysAgo(7)), "PT Sumber Sehat", "5 Box"]])],
@@ -1472,25 +1476,58 @@ const vmedis = [
 // browser tests.
 // ---------------------------------------------------------------------------
 
-// On-demand sales sync (vmedis /v1/sales/dump): a run "takes" 3 seconds.
-// Within a minute of the last sync nothing starts, like the proxy.
-const salesSync = { startedAt: null, lastSyncedAt: new Date(now.getTime() - 9 * 60 * 1000) }
-const salesSyncStatus = () => {
-    if (salesSync.startedAt && Date.now() - salesSync.startedAt.getTime() >= 3000) {
-        salesSync.lastSyncedAt = new Date()
-        salesSync.startedAt = null
+// On-demand dumps (vmedis /v1/{sales,procurements}/dump): a run "takes" 3
+// seconds plus one per further day, and a stop lands a second later. Within
+// a minute of a successful run over the same dates nothing starts, like the
+// proxy; a run over other dates answers 409.
+const newDump = () => ({ run: null, stopAt: null, lastRun: null, lastSyncedAt: new Date(now.getTime() - 9 * 60 * 1000) })
+const dumps = { sales: newDump(), procurements: newDump() }
+const dumpDays = (from, until) => Math.round((Date.parse(until) - Date.parse(from)) / 86_400_000) + 1
+const dumpStatus = (d) => {
+    const run = d.run
+    if (run) {
+        const stopped = d.stopAt !== null && Date.now() >= d.stopAt
+        const done = Date.now() - run.startedAt.getTime() >= 2000 + 1000 * dumpDays(run.from, run.until)
+        if (stopped || done) {
+            const finishedAt = new Date()
+            d.lastRun = { id: run.id, from: run.from, until: run.until, startedAt: iso(run.startedAt), finishedAt: iso(finishedAt), outcome: stopped ? "stopped" : "succeeded" }
+            if (!stopped && run.until >= jakartaDate(finishedAt)) d.lastSyncedAt = finishedAt
+            d.run = null
+            d.stopAt = null
+        }
     }
     return {
-        running: salesSync.startedAt !== null,
-        startedAt: salesSync.startedAt && iso(salesSync.startedAt),
-        lastSyncedAt: iso(salesSync.lastSyncedAt),
+        running: d.run !== null,
+        from: d.run?.from ?? null,
+        until: d.run?.until ?? null,
+        startedAt: d.run ? iso(d.run.startedAt) : null,
+        stopRequested: d.stopAt !== null,
+        lastSyncedAt: iso(d.lastSyncedAt),
+        lastRun: d.lastRun,
     }
 }
-function startSalesSync() {
-    const status = salesSyncStatus()
-    if (!status.running && Date.now() - salesSync.lastSyncedAt.getTime() < 60_000) return status
-    if (!status.running) salesSync.startedAt = new Date(Math.floor(Date.now() / 1000) * 1000)
-    return raw(202, {}, salesSyncStatus())
+const dumpAnswer = (d) => {
+    const status = dumpStatus(d)
+    return status.running ? raw(202, {}, status) : status
+}
+function startDump(d, q) {
+    const today = jakartaDate(new Date())
+    const from = q.get("from") || today
+    const until = q.get("until") || today
+    if (until < from) return raw(400, {}, { error: "invalid date range" })
+    const status = dumpStatus(d)
+    if (status.running) {
+        const covers = status.from <= from && until <= status.until && !status.stopRequested
+        return raw(covers ? 202 : 409, {}, covers ? status : { ...status, error: "another dump over other dates is running" })
+    }
+    const last = d.lastRun
+    if (last?.outcome === "succeeded" && last.from <= from && until <= last.until && Date.now() - Date.parse(last.finishedAt) < 60_000) return status
+    d.run = { id: String(Date.now()), from, until, startedAt: new Date(Math.floor(Date.now() / 1000) * 1000) }
+    return raw(202, {}, dumpStatus(d))
+}
+function stopDump(d) {
+    if (d.run && d.stopAt === null) d.stopAt = Date.now() + 1000
+    return dumpAnswer(d)
 }
 
 const ED_RATE = 0.1
