@@ -64,6 +64,23 @@ test.describe("as staff", () => {
         await expect(rows(page)).toContainText([/Obat Contoh F Tablet|Obat Contoh G Krim/, /Obat Contoh F Tablet|Obat Contoh G Krim/])
     })
 
+    test("Tambah: re-sync today's sales from Vmedis without waiting for the schedule", async ({ page }) => {
+        await page.goto("/ed-sales")
+        await page.getByRole("button", { name: "Tambah penjualan ED" }).click()
+        const dialog = sheet(page)
+        await expect(dialog).toContainText(/Data diperbarui otomatis tiap 15 menit · terakhir \d{2}\.\d{2}\./)
+
+        const button = dialog.getByRole("button", { name: "Perbarui dari Vmedis" })
+        await button.click()
+        await expect(dialog.getByRole("button", { name: "Memperbarui…" })).toBeDisabled()
+        await expect(dialog).toContainText("Mengambil penjualan hari ini dari Vmedis")
+
+        // The stub's run takes 3 seconds; the sheet polls until it ends.
+        await expect(page.getByText("Data penjualan diperbarui dari Vmedis")).toBeVisible({ timeout: 15_000 })
+        await expect(button).toBeEnabled()
+        await expect(candidate(dialog, "Obat Contoh A 500 mg")).toBeVisible()
+    })
+
     test("Tambah: roll-forward notice, unlinked sellers and already-recorded lines", async ({ page }) => {
         await page.goto("/ed-sales")
         await page.getByRole("button", { name: "Tambah penjualan ED" }).click()

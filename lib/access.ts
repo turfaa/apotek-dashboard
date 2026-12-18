@@ -228,6 +228,15 @@ export const apiRules: ApiRule[] = [
         write: ADMIN,
     },
     {
+        // Re-sync today's sales from Vmedis now (POST) and poll its status
+        // (GET), so staff adding ED sales needn't wait for the scheduled dump.
+        source: "/api/sales/dump",
+        backend: "vmedis",
+        target: "/v1/sales/dump",
+        read: ADMIN_STAFF,
+        write: ADMIN_STAFF,
+    },
+    {
         // Penjualan Barang ED: records, candidates (discounted sale lines),
         // create and delete.
         source: "/api/ed-sales",
