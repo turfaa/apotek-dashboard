@@ -1385,8 +1385,8 @@ const vmedis = [
         : { drugs: drugsV2(roleOfEmail(headers["x-email"])) }],
     ["GET", /^\/v1\/drugs\/to-stock-opname\/?$/, () => ({ drugs: drugsV1 })],
     ["GET", /^\/v1\/sales\/statistics$/, salesStatistics],
-    ["GET", /^\/v1\/sales\/sync$/, () => salesSyncStatus()],
-    ["POST", /^\/v1\/sales\/sync$/, startSalesSync],
+    ["GET", /^\/v1\/sales\/dump$/, () => salesSyncStatus()],
+    ["POST", /^\/v1\/sales\/dump$/, startSalesSync],
     ["GET", /^\/v1\/sales\/drugs$/, () => ({ drugs: drugsV1.map((drug, i) => ({ drug, occurrences: 3 + i, totalAmount: 50000 * (i + 1) })) })],
     ["GET", /^\/v2\/sales\/drugs\/[^/]+\/last$/, () => table(["Tanggal", "Jumlah", "Harga"], [[ymd(daysAgo(1)), "2 Strip", "Rp 11.000"]])],
     ["GET", /^\/v2\/procurements\/drugs\/[^/]+\/last$/, () => table(["Tanggal", "Supplier", "Jumlah"], [[ymd(daysAgo(7)), "PT Sumber Sehat", "5 Box"]])],
@@ -1472,7 +1472,7 @@ const vmedis = [
 // browser tests.
 // ---------------------------------------------------------------------------
 
-// On-demand sales sync (vmedis /v1/sales/sync): a run "takes" 3 seconds.
+// On-demand sales sync (vmedis /v1/sales/dump): a run "takes" 3 seconds.
 // Within a minute of the last sync nothing starts, like the proxy.
 const salesSync = { startedAt: null, lastSyncedAt: new Date(now.getTime() - 9 * 60 * 1000) }
 const salesSyncStatus = () => {

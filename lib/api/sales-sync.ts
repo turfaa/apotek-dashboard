@@ -1,7 +1,7 @@
 import { SalesSyncStatus, syncFinished } from "@/lib/sales-sync"
 
 // On-demand sync of today's sales from Vmedis (vmedis-proxy-api
-// /v1/sales/sync). The proxy dumps them in the background; the browser polls
+// /v1/sales/dump). The proxy dumps them in the background; the browser polls
 // until the run stops.
 
 const POLL_INTERVAL_MS = 2_000
@@ -16,7 +16,7 @@ export class SalesSyncError extends Error {
 }
 
 async function call(method: "GET" | "POST", signal?: AbortSignal): Promise<SalesSyncStatus> {
-    const res = await fetch("/api/sales/sync", { method, signal })
+    const res = await fetch("/api/sales/dump", { method, signal })
     const data = await res.json().catch(() => null)
     if (!res.ok || data === null) {
         throw new SalesSyncError(`Server menjawab ${res.status}`)

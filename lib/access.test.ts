@@ -41,17 +41,17 @@ test("invoice APIs are ADMIN only and reach the v2 endpoints", () => {
 })
 
 test("ADMIN and STAFF can re-sync today's sales; others can't", () => {
-    const rule = findApiRule("/api/sales/sync")
+    const rule = findApiRule("/api/sales/dump")
     assert.ok(rule)
     assert.equal(rule.backend, "vmedis")
-    assert.equal(apiTargetPath(rule, "/api/sales/sync"), "/v1/sales/sync")
+    assert.equal(apiTargetPath(rule, "/api/sales/dump"), "/v1/sales/dump")
     for (const role of [Role.ADMIN, Role.STAFF]) {
-        assert.equal(isApiAllowed("/api/sales/sync", "POST", role), true, role)
-        assert.equal(isApiAllowed("/api/sales/sync", "GET", role), true, role)
+        assert.equal(isApiAllowed("/api/sales/dump", "POST", role), true, role)
+        assert.equal(isApiAllowed("/api/sales/dump", "GET", role), true, role)
     }
     for (const role of [Role.RESELLER, Role.GUEST]) {
-        assert.equal(isApiAllowed("/api/sales/sync", "POST", role), false, role)
-        assert.equal(isApiAllowed("/api/sales/sync", "GET", role), false, role)
+        assert.equal(isApiAllowed("/api/sales/dump", "POST", role), false, role)
+        assert.equal(isApiAllowed("/api/sales/dump", "GET", role), false, role)
     }
 })
 
