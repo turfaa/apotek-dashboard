@@ -134,8 +134,8 @@ test("the form says what is missing, and nobody is preselected", async ({ page }
     await expect(save).toBeDisabled()
     await people.nth(1).click()
     await expect(status).toHaveText("Isi nama pasien.")
-    await dialog.getByLabel("Nama pasien").fill("Nama Pasien Terlalu Panjang")
-    await expect(status).toHaveText("Nama pasien maksimal 20 huruf, sekarang 27.")
+    await dialog.getByLabel("Nama pasien").fill("a".repeat(101))
+    await expect(status).toHaveText("Nama pasien maksimal 100 huruf, sekarang 101.")
     await dialog.getByLabel("Nama pasien").fill("Pasien Baru")
     await expect(status).toHaveText("Pilih minimal satu pekerjaan.")
     await dialog.getByRole("checkbox", { name: "Konsultasi" }).click()
@@ -186,6 +186,18 @@ test("the same work twice in one entry is saved as two, and shows in the list", 
     const row = rows(page).filter({ hasText: patient })
     await expect(row.locator("li")).toHaveText(["Racik obat 5 racikan", "Racik obat 6 racikan"])
     await expect(page.locator("main section").filter({ hasText: patient }).locator("h2")).toContainText("Hari ini, ")
+})
+
+test("a 100-character name saves and wraps in the list", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const patient = `Panjang ${Date.now() % 1e9} `.padEnd(100, "Namapasienpanjang")
+    await page.goto("/works/logs")
+    const dialog = await openForm(page)
+    await fill(dialog, patient)
+    await dialog.getByRole("button", { name: "Simpan", exact: true }).click()
+    await expect(dialog).toBeHidden()
+    await expect(rows(page).filter({ hasText: patient })).toBeVisible()
+    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0)
 })
 
 test("Simpan & cetak opens the patient's printout", async ({ page, context }) => {

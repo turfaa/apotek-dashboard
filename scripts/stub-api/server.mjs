@@ -187,13 +187,14 @@ function listWorkLogs(_m, _b, q) {
     return workLogs.filter((l) => jakartaDate(l.createdAt) >= from && jakartaDate(l.createdAt) <= to)
 }
 
-// Like apotek-hris: every field is needed, and patient_name is VARCHAR(20).
+// Like apotek-hris: every field is needed, and a patient's name is at most
+// 100 characters.
 function createWorkLog(_m, body) {
     const units = body?.units ?? []
     if (!body?.employeeID || !body.patientName || units.length === 0 || units.some((u) => !u.workTypeID || !u.workOutcome)) {
         return raw(400, {}, { message: "invalid request" })
     }
-    if (body.patientName.length > 20) return raw(500, {}, { message: "value too long for type character varying(20)" })
+    if ([...body.patientName].length > 100) return raw(400, {}, { message: "invalid request" })
     const log = workLog(body.employeeID, body.patientName, new Date(), units.map((u) => [u.workTypeID, u.workOutcome]))
     workLogs.push(log)
     return log

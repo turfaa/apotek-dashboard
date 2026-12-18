@@ -169,8 +169,8 @@ export const emptyWorkLogDraft: WorkLogDraft = {
     results: {},
 }
 
-// The column in apotek-hris is VARCHAR(20); a longer name can't be saved.
-export const MAX_PATIENT_NAME = 20
+// The column in apotek-hris is VARCHAR(100), and the API refuses longer names.
+export const MAX_PATIENT_NAME = 100
 
 export function resultsOf(draft: WorkLogDraft, workTypeID: number): string[] {
     return draft.results[workTypeID] ?? [""]

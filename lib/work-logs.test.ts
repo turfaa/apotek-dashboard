@@ -130,9 +130,15 @@ test("the form says the first thing that is missing", () => {
     assert.equal(next({ employeeID: 1 }), "Isi nama pasien.")
     assert.equal(next({ patientName: "  " }), "Isi nama pasien.")
     assert.equal(
-        next({ patientName: "Nama Pasien Dua Puluh Satu" }),
-        "Nama pasien maksimal 20 huruf, sekarang 26.",
+        next({ patientName: "a".repeat(101) }),
+        "Nama pasien maksimal 100 huruf, sekarang 101.",
     )
+    // Counted in characters, like the database, not in UTF-16 units.
+    assert.equal(
+        next({ patientName: "😀".repeat(101) }),
+        "Nama pasien maksimal 100 huruf, sekarang 101.",
+    )
+    assert.equal(next({ patientName: "😀".repeat(100) }), "Pilih minimal satu pekerjaan.")
     assert.equal(next({ patientName: " Pasien A " }), "Pilih minimal satu pekerjaan.")
     assert.equal(next({ ticked: [1] }), "Isi hasil pekerjaan yang dipilih.")
     assert.equal(
