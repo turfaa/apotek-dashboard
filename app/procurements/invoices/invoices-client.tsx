@@ -9,6 +9,7 @@ export function ProcurementInvoicesClient(): React.ReactElement {
             path="/procurements/invoices"
             filterIds={["supplier", "paymentType", "account", "operator"]}
             searchPlaceholder="Cari no. faktur, supplier, atau obat…"
+            dump="procurements"
             listName="daftar faktur pembelian"
             detailLinks={(_record, range) => [
                 {

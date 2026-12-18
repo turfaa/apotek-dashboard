@@ -1,11 +1,12 @@
 import { SalesSyncStatus, syncFinished } from "@/lib/sales-sync"
+import { DumpError, getDump, startDump, waitForDump } from "@/lib/api/vmedis-dump"
+import { DumpStatus, formatDumpRange } from "@/lib/vmedis-dump"
 
 // On-demand sync of today's sales from Vmedis (vmedis-proxy-api
-// /v1/sales/dump). The proxy dumps them in the background; the browser polls
-// until the run stops.
+// /v1/sales/dump, without dates). The proxy dumps them in the background;
+// the browser polls until the run stops.
 
-const POLL_INTERVAL_MS = 2_000
-// The proxy gives a run at most 5 minutes; stop polling a little after.
+// The proxy gives a run of one day at most 5 minutes; stop polling a little after.
 const POLL_TIMEOUT_MS = 6 * 60_000
 
 export class SalesSyncError extends Error {
@@ -15,59 +16,51 @@ export class SalesSyncError extends Error {
     }
 }
 
-async function call(method: "GET" | "POST", signal?: AbortSignal): Promise<SalesSyncStatus> {
-    const res = await fetch("/api/sales/dump", { method, signal })
-    const data = await res.json().catch(() => null)
-    if (!res.ok || data === null) {
-        throw new SalesSyncError(`Server menjawab ${res.status}`)
-    }
-    return {
-        running: Boolean(data.running),
-        startedAt: data.startedAt ?? null,
-        lastSyncedAt: data.lastSyncedAt ?? null,
-    }
-}
+const toSync = (s: DumpStatus): SalesSyncStatus => ({
+    running: s.running,
+    startedAt: s.startedAt,
+    lastSyncedAt: s.lastSyncedAt,
+})
 
-export function getSalesSync(signal?: AbortSignal): Promise<SalesSyncStatus> {
-    return call("GET", signal)
+export async function getSalesSync(signal?: AbortSignal): Promise<SalesSyncStatus> {
+    return toSync(await getDump("sales", signal))
 }
 
 // Syncs today's sales and resolves with when they were last dumped once the
-// run is over. Rejects with SalesSyncError if the run failed or took too long.
+// run is over. Rejects with SalesSyncError if the run failed, was stopped,
+// took too long or another run (over other dates) is going on.
 export async function syncSales(signal?: AbortSignal): Promise<string> {
-    const started = await call("POST", signal)
-    const deadline = Date.now() + POLL_TIMEOUT_MS
-
-    let status = started
-    while (status.running) {
-        if (Date.now() > deadline) {
-            throw new SalesSyncError("Pembaruan terlalu lama. Coba lagi nanti.")
+    let started: DumpStatus
+    try {
+        started = await startDump("sales", undefined, signal)
+    } catch (error) {
+        if (error instanceof DumpError && error.status?.running) {
+            const range = formatDumpRange(error.status.from, error.status.until)
+            throw new SalesSyncError(
+                `Penjualan ${range} sedang diambil dari Vmedis. Tunggu selesai, atau hentikan dari Daftar Penjualan.`,
+            )
         }
-        await sleep(POLL_INTERVAL_MS, signal)
-        status = await call("GET", signal)
+        if (error instanceof DumpError) throw new SalesSyncError(error.message)
+        throw error
     }
 
-    const syncedAt = syncFinished(started, status)
+    let final = started
+    if (started.running) {
+        try {
+            final = await waitForDump("sales", signal, undefined, Date.now() + POLL_TIMEOUT_MS)
+        } catch (error) {
+            if (error instanceof DumpError) throw new SalesSyncError(error.message)
+            throw error
+        }
+    }
+
+    const syncedAt = syncFinished(toSync(started), toSync(final))
     if (syncedAt === null) {
-        throw new SalesSyncError("Gagal mengambil penjualan dari Vmedis. Coba lagi.")
+        throw new SalesSyncError(
+            final.lastRun?.outcome === "stopped"
+                ? "Pengambilan penjualan dihentikan. Coba lagi."
+                : "Gagal mengambil penjualan dari Vmedis. Coba lagi.",
+        )
     }
     return syncedAt
-}
-
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-    return new Promise((resolve, reject) => {
-        if (signal?.aborted) {
-            reject(signal.reason)
-            return
-        }
-        const timer = setTimeout(resolve, ms)
-        signal?.addEventListener(
-            "abort",
-            () => {
-                clearTimeout(timer)
-                reject(signal.reason)
-            },
-            { once: true },
-        )
-    })
 }
