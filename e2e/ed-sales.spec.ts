@@ -11,7 +11,7 @@ const rows = (page: Page) => page.getByRole("list", { name: "Penjualan ED" }).ge
 const row = (page: Page, drug: string) => rows(page).filter({ hasText: drug })
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Tambah penjualan ED" })
 const candidate = (dialog: Locator, drug: string) =>
-    dialog.getByRole("list", { name: "Penjualan berdiskon" }).getByRole("listitem").filter({ hasText: drug })
+    dialog.getByRole("list", { name: "Penjualan", exact: true }).getByRole("listitem").filter({ hasText: drug })
 
 async function sidewaysScroll(page: Page): Promise<number> {
     return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
@@ -81,6 +81,14 @@ test.describe("as staff", () => {
         await page.getByRole("option", { name: "30 hari terakhir" }).click()
         await expect(candidate(dialog, "Obat Contoh E Kapsul")).toBeVisible()
 
+        // Lines sold at full price show only when asked for.
+        await expect(candidate(dialog, "Obat Contoh K Kaplet")).toHaveCount(0)
+        await dialog.getByRole("switch", { name: "Tampilkan juga penjualan tanpa diskon" }).click()
+        await expect(candidate(dialog, "Obat Contoh K Kaplet")).toContainText("Tanpa diskon")
+        await expect(dialog).toContainText("Semua baris obat muncul")
+        await dialog.getByRole("switch", { name: "Tampilkan juga penjualan tanpa diskon" }).click()
+        await expect(candidate(dialog, "Obat Contoh K Kaplet")).toHaveCount(0)
+
         // Nothing found offers a wider range.
         await dialog.getByRole("combobox", { name: "Rentang tanggal" }).click()
         await page.getByRole("option", { name: "7 hari terakhir" }).click()
@@ -144,6 +152,19 @@ test.describe("as admin", () => {
         await confirm.getByRole("button", { name: "Hapus" }).click()
         await expect(page.getByText("Penjualan ED dihapus")).toBeVisible()
         await expect(row(page, "Obat Contoh C Salep")).toHaveCount(0)
+    })
+
+    test("a line sold at full price can be recorded too", async ({ page }) => {
+        await page.goto("/ed-sales")
+        await page.getByRole("button", { name: "Tambah penjualan ED" }).click()
+        const dialog = sheet(page)
+        await dialog.getByRole("switch", { name: "Tampilkan juga penjualan tanpa diskon" }).click()
+        await candidate(dialog, "Obat Contoh K Kaplet").getByRole("checkbox").click()
+        await expect(dialog.getByRole("status")).toHaveText("1 dipilih · Total Rp16.000,00 · Bonus Rp1.600,00")
+        await dialog.getByRole("button", { name: "Simpan" }).click()
+
+        await expect(page.getByText("1 penjualan ED dicatat")).toBeVisible()
+        await expect(row(page, "Obat Contoh K Kaplet")).toContainText("Tanpa diskon")
     })
 
     test("admins see invoice links and Ubah on open records", async ({ page }) => {

@@ -59,6 +59,11 @@ export function discountPercent(unitPrice: number, amount: number, discount: num
     return gross > 0 ? Math.round((discount / gross) * 100) : 0
 }
 
+// "Diskon 20%", or "Tanpa diskon" for a line sold at full price.
+export function discountLabel(unitPrice: number, amount: number, discount: number): string {
+    return discount > 0 ? `Diskon ${discountPercent(unitPrice, amount, discount)}%` : "Tanpa diskon"
+}
+
 // The month a bonus is paid in: the sale's month, or the first later one
 // whose salary isn't snapshotted yet. Mirrors apotek-hris.
 export function salaryMonthFor(saleMonth: string, lockedMonths: readonly string[]): string {

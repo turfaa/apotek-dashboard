@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import {
     Select,
     SelectContent,
@@ -15,6 +16,7 @@ import {
     SelectValue,
 } from "@/components/ui/select"
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet"
+import { Switch } from "@/components/ui/switch"
 import {
     createEDSales,
     EDSaleApiError,
@@ -27,7 +29,7 @@ import {
     candidateKey,
     candidateSourceLabel,
     dayLabel,
-    discountPercent,
+    discountLabel,
     presetRange,
     RANGE_PRESETS,
     RangePreset,
@@ -60,6 +62,8 @@ export function AddEDSale({ employeesPromise, today }: AddEDSaleProps): React.Re
     const [open, setOpen] = useState(false)
     const [query, setQuery] = useState("")
     const [preset, setPreset] = useState<RangePreset>("7 hari terakhir")
+    // Discounted lines only, unless asked: most ED sales are discounted.
+    const [withoutDiscount, setWithoutDiscount] = useState(false)
     const [attempt, setAttempt] = useState(0)
     const [result, setResult] = useState<Result>({ state: "loading" })
     // Ticked lines by key, and the picked recipient of unlinked ones.
@@ -78,7 +82,7 @@ export function AddEDSale({ employeesPromise, today }: AddEDSaleProps): React.Re
         const wait = query.trim() === "" ? 0 : 300
         const timer = setTimeout(() => {
             setResult({ state: "loading" })
-            searchEDSaleCandidates(query.trim(), from, until, controller.signal)
+            searchEDSaleCandidates(query.trim(), from, until, withoutDiscount, controller.signal)
                 .then((data) => setResult({ state: "done", data }))
                 .catch((error: unknown) => {
                     if (controller.signal.aborted) return
@@ -96,7 +100,7 @@ export function AddEDSale({ employeesPromise, today }: AddEDSaleProps): React.Re
             clearTimeout(timer)
             controller.abort()
         }
-    }, [open, query, preset, today, attempt])
+    }, [open, query, preset, withoutDiscount, today, attempt])
 
     const lockedMonths = result.state === "done" ? result.data.lockedMonths : []
     const rate = result.state === "done" ? result.data.rate : 0
@@ -109,6 +113,7 @@ export function AddEDSale({ employeesPromise, today }: AddEDSaleProps): React.Re
         setOpen(false)
         setQuery("")
         setPreset("7 hari terakhir")
+        setWithoutDiscount(false)
         setTicked({})
         setPicked({})
         setFailure(null)
@@ -234,9 +239,21 @@ export function AddEDSale({ employeesPromise, today }: AddEDSaleProps): React.Re
                                 </SelectContent>
                             </Select>
                         </div>
+                        <div className="flex items-center gap-2.5">
+                            <Switch
+                                id="ed-sale-without-discount"
+                                checked={withoutDiscount}
+                                onCheckedChange={setWithoutDiscount}
+                            />
+                            <Label htmlFor="ed-sale-without-discount" className="text-sm font-normal">
+                                Tampilkan juga penjualan tanpa diskon
+                            </Label>
+                        </div>
                         <p className="text-xs text-muted-foreground">
-                            Hanya baris obat yang diberi diskon yang muncul. Data penjualan diperbarui tiap 15 menit
-                            dari Vmedis.
+                            {withoutDiscount
+                                ? "Semua baris obat muncul, termasuk yang tidak diberi diskon."
+                                : "Hanya baris obat yang diberi diskon yang muncul."}{" "}
+                            Data penjualan diperbarui tiap 15 menit dari Vmedis.
                         </p>
                     </div>
 
@@ -260,7 +277,10 @@ export function AddEDSale({ employeesPromise, today }: AddEDSaleProps): React.Re
                         )}
                         {result.state === "done" && result.data.lines.length === 0 && (
                             <div className="flex flex-col items-start gap-2 py-6 text-sm text-muted-foreground">
-                                <p>Tidak ada penjualan berdiskon yang cocok di {preset.toLowerCase()}.</p>
+                                <p>
+                                    Tidak ada penjualan{withoutDiscount ? "" : " berdiskon"} yang cocok di{" "}
+                                    {preset.toLowerCase()}.
+                                </p>
                                 {preset === "7 hari terakhir" && (
                                     <Button variant="outline" onClick={() => setPreset("30 hari terakhir")}>
                                         Perluas ke 30 hari
@@ -269,7 +289,7 @@ export function AddEDSale({ employeesPromise, today }: AddEDSaleProps): React.Re
                             </div>
                         )}
                         {result.state === "done" && result.data.lines.length > 0 && (
-                            <ul className="flex flex-col gap-2" aria-label="Penjualan berdiskon">
+                            <ul className="flex flex-col gap-2" aria-label="Penjualan">
                                 {result.data.lines.map((c) => {
                                     const key = candidateKey(c)
                                     return (
@@ -364,7 +384,6 @@ function CandidateRow({
     disabled: boolean
 }): React.ReactElement {
     const id = `ed-candidate-${c.idInSale}-${c.invoiceNumber.replace(/[^A-Za-z0-9]/g, "-")}`
-    const percent = discountPercent(c.unitPrice, c.amount, c.discount)
     const rolled = salaryMonth !== null && salaryMonth !== c.saleMonth
 
     return (
@@ -389,7 +408,8 @@ function CandidateRow({
                         <span className="shrink-0 font-semibold tabular-nums">{rupiah.format(c.base)}</span>
                     </span>
                     <span className="text-muted-foreground">
-                        {c.amount} {c.unit} · Diskon {percent}% · Bonus {rupiah.format(c.bonus)}
+                        {c.amount} {c.unit} · {discountLabel(c.unitPrice, c.amount, c.discount)} · Bonus{" "}
+                        {rupiah.format(c.bonus)}
                     </span>
                     <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                         {dayLabel(c.soldAt)} {timeLabel(c.soldAt)} · {c.invoiceNumber}

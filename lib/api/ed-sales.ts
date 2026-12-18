@@ -202,9 +202,12 @@ export async function searchEDSaleCandidates(
     query: string,
     from: string,
     until: string,
+    // Lines without a discount too, not only discounted ones.
+    withoutDiscount: boolean,
     signal?: AbortSignal,
 ): Promise<EDSaleCandidates> {
     const params = new URLSearchParams({ q: query, from, until })
+    if (withoutDiscount) params.set("discounted", "false")
     const res = await fetch(`/api/ed-sales/candidates?${params}`, { signal })
     const data = await res.json().catch(() => null)
     if (!res.ok) {

@@ -5,6 +5,7 @@ import {
     addMonths,
     candidateSourceLabel,
     dayLabel,
+    discountLabel,
     discountPercent,
     filterRecords,
     isMonth,
@@ -37,6 +38,8 @@ test("months: adding, labels, and Jakarta's month", () => {
 test("the discount is a whole percent of the price before it", () => {
     assert.equal(discountPercent(12_500, 2, 5_000), 20)
     assert.equal(discountPercent(45_000, 1, 5_000), 11)
+    assert.equal(discountLabel(12_500, 2, 5_000), "Diskon 20%")
+    assert.equal(discountLabel(12_500, 2, 0), "Tanpa diskon")
     assert.equal(discountPercent(0, 1, 5_000), 0)
 })
 

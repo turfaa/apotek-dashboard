@@ -1496,6 +1496,8 @@ const edSaleLines = [
     edLine("INV/STUB/0003", 2, daysAgo(3), "Obat Contoh C Salep", 3, 15000, 9000, "Sales Lama", "kasir.andi"),
     edLine("INV/STUB/0004", 1, daysAgo(4), "Obat Contoh D Tetes", 1, 50000, 25000, "Andi Sales", "kasir.andi"),
     edLine("INV/STUB/0006", 3, daysAgo(5), "Obat Contoh J Puyer", 1, 12000, 2000, "", "kasir.lama"),
+    // Sold at full price: only with discounted=false.
+    edLine("INV/STUB/0007", 1, daysAgo(2), "Obat Contoh K Kaplet", 2, 8000, 0, "Andi Sales", "kasir.andi"),
     edLine("INV/STUB/0005", 1, daysAgo(12), "Obat Contoh E Kapsul", 4, 10000, 8000, "Andi Sales", "kasir.andi"),
     edLine("INV/2501/0101", 1, new Date("2025-01-10T03:00:00Z"), "Obat Contoh F Tablet", 2, 15000, 6000, "Andi Sales", "kasir.andi"),
     edLine("INV/2412/0201", 1, new Date("2024-12-20T03:00:00Z"), "Obat Contoh G Krim", 1, 40000, 20000, "Andi Sales", "kasir.andi"),
@@ -1581,7 +1583,8 @@ function edCandidates(_m, _b, q) {
     if (!(days >= 0) || days > 31) return edError(400, "invalid_range", "Rentang tanggal paling lama 31 hari.")
     const term = (q.get("q") ?? "").trim().toLowerCase()
     const lines = edSaleLines
-        .filter((l) => jakartaDate(l.soldAt) >= from && jakartaDate(l.soldAt) <= until && l.discount > 0)
+        .filter((l) => jakartaDate(l.soldAt) >= from && jakartaDate(l.soldAt) <= until)
+        .filter((l) => q.get("discounted") === "false" || l.discount > 0)
         .filter((l) => term === "" || l.drugName.toLowerCase().includes(term) || l.invoiceNumber.toLowerCase().includes(term))
         .sort((a, b) => b.soldAt.localeCompare(a.soldAt))
         .map((l) => {
@@ -1611,7 +1614,6 @@ function createEDSales(_m, body, _q, headers) {
     for (const l of lines) {
         const line = edLineByKey(l.invoiceNumber, l.idInSale)
         if (!line) return edError(400, "line_not_found", "Baris penjualan tidak ditemukan.", l.invoiceNumber)
-        if (line.discount <= 0) return edError(400, "not_discounted", "Baris ini tidak diberi diskon.", l.invoiceNumber)
         if (edActive().some((r) => r.invoiceNumber === line.invoiceNumber && r.idInSale === line.idInSale)) {
             return edError(409, "already_recorded", `Faktur ${line.invoiceNumber} sudah dicatat.`, l.invoiceNumber)
         }

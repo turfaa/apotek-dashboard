@@ -28,7 +28,7 @@ import { EDSale, EDSalesMonth } from "@/lib/api/ed-sales"
 import { Employee } from "@/lib/api/employee"
 import {
     dayLabel,
-    discountPercent,
+    discountLabel,
     filterRecords,
     jakartaDay,
     monthLabel,
@@ -281,7 +281,7 @@ function RecordRow({
     employees: Employee[]
     isAdmin: boolean
 }): React.ReactElement {
-    const percent = discountPercent(r.unitPrice, r.amount, r.discount)
+    const discount = discountLabel(r.unitPrice, r.amount, r.discount)
     const rolled = r.salaryMonth !== r.saleMonth
 
     return (
@@ -298,9 +298,14 @@ function RecordRow({
                 </div>
                 <div className="text-muted-foreground @3xl:order-4 @3xl:text-foreground">
                     {r.amount.toLocaleString("id-ID")} {r.unit}
-                    <span className="@3xl:hidden"> · Diskon {percent}% ({rupiah.format(r.discount)})</span>
+                    <span className="@3xl:hidden">
+                        {" "}
+                        · {discount}
+                        {r.discount > 0 && ` (${rupiah.format(r.discount)})`}
+                    </span>
                     <div className="hidden text-xs text-muted-foreground @3xl:block">
-                        Diskon {percent}% · {rupiah.format(r.discount)}
+                        {discount}
+                        {r.discount > 0 && ` · ${rupiah.format(r.discount)}`}
                     </div>
                 </div>
                 <div className="font-semibold tabular-nums @3xl:order-5 @3xl:text-right @3xl:font-normal">
