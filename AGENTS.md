@@ -239,7 +239,9 @@ runtime only, and only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set):
   object to log fields. `onRequestError` logs uncaught errors through it.
 - **Trace every heavy function** on the server side: one that calls the
   network (the backends, any HTTP) or calls another heavy function gets its own
-  span (`trace.getTracer(...).startActiveSpan`), with attributes explaining the
+  span (`trace.getTracer(...).startActiveSpan`), named `<module>.<Class>.<method>`
+  for a class method (so the class shows the layer) or `<module>.<function>`
+  otherwise, with attributes explaining the
   work (inputs such as dates and IDs, results such as counts), its error
   recorded (`span.recordException`, error status) and `span.end()` in a
   `finally`. Never put secrets, cookies or request bodies in attributes.
