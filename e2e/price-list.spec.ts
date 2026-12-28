@@ -83,3 +83,44 @@ test("Daftar Harga search: no match says what to do", async ({ page }) => {
     await expect(page.getByText("Obat tidak ditemukan.")).toBeVisible()
     await expect(page.locator("main").getByRole("link", { name: /WhatsApp/ })).toHaveCount(2)
 })
+
+for (const [name, path] of [
+    ["Harga pembelian terakhir", "procurements"],
+    ["Harga penjualan terakhir", "sales"],
+]) {
+    test(`${name} on a phone: fits the screen, scrolls and closes`, async ({ context, page, baseURL }) => {
+        // More than a screenful of cards.
+        await page.route(new RegExp(`/api/.*${path}`), (route) =>
+            route.fulfill({
+                json: {
+                    header: ["Tanggal", "Nomor Faktur", "Jumlah", "Harga Satuan", "Supplier"],
+                    rows: Array.from({ length: 5 }, (_, i) => ({
+                        id: String(i),
+                        columns: [`2026-08-0${i + 1}`, `E26080670${i}`, "1 Box", "Rp 82.797 / Box", "PT. Contoh Supplier Farmasi Sejahtera Indonesia"],
+                    })),
+                },
+            }),
+        )
+        await signIn(context, baseURL!, "staff")
+        await page.setViewportSize({ width: 390, height: 660 })
+        await page.goto("/price-list")
+        await page.getByRole("button", { name: `${name}: Paracetamol 500 mg` }).filter({ visible: true }).click()
+
+        const dialog = page.getByRole("dialog")
+        const last = dialog.getByText("2026-08-05").filter({ visible: true })
+        await expect(last).toBeAttached()
+        const close = dialog.getByRole("button", { name: "Close" })
+        await expect(dialog.getByRole("heading")).toBeInViewport({ ratio: 1 })
+        await expect(close).toBeInViewport({ ratio: 1 })
+
+        // The rows scroll under the title; the way out stays on screen.
+        await last.hover()
+        await page.mouse.wheel(0, 3000)
+        await expect(last).toBeInViewport({ ratio: 1 })
+        await expect(close).toBeInViewport({ ratio: 1 })
+        await expect(dialog.getByRole("link", { name: "Lihat lebih banyak" })).toBeInViewport({ ratio: 1 })
+
+        await close.click()
+        await expect(dialog).toBeHidden()
+    })
+}

@@ -47,11 +47,12 @@ export default function LastSalesDialog({
                     Jual
                 </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-4xl">
+            {/* Only the rows scroll: the title, close button and link stay put. */}
+            <DialogContent className="max-w-4xl grid-rows-[auto_minmax(0,1fr)_auto]">
                 <DialogHeader>
                     <DialogTitle>Penjualan Obat Terakhir: {drugName}</DialogTitle>
                 </DialogHeader>
-                <div className="rounded-md border">
+                <div className="overflow-y-auto md:rounded-md md:border">
                     <Suspense fallback={<Loading />}>
                         <TablePromise tablePromise={salesPromise} />
                     </Suspense>
