@@ -3,6 +3,7 @@ import {
     findApiRule,
     isApiMethodAllowed,
     isPageAllowed,
+    isReadMethod,
     type Backend,
 } from "@/lib/access"
 import { Role } from "@/lib/api/auth"
@@ -14,6 +15,23 @@ import { NextResponse } from "next/server"
 const backendUrls: Record<Backend, string | undefined> = {
     vmedis: process.env.VMEDIS_PROXY_URL,
     hris: process.env.HRIS_PROXY_URL,
+    mcp: process.env.MCP_INTERNAL_URL,
+}
+
+// Whether a write comes from a page of this dashboard. Writes to apotek-mcp
+// connect assistants and end connections, so they must not be sent by
+// another site's form (on top of the session cookie being SameSite=Lax).
+function isSameOrigin(request: NextAuthRequest): boolean {
+    const origin = request.headers.get("origin")
+    const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host")
+    if (!origin || !host) {
+        return false
+    }
+    try {
+        return new URL(origin).host === host
+    } catch {
+        return false
+    }
 }
 
 // Files served from /public and app/icon.png live at the root, e.g.
@@ -57,7 +75,20 @@ export default auth(async function middleware(
             )
         }
 
+        if (
+            rule.backend === "mcp" &&
+            !isReadMethod(request.method) &&
+            !isSameOrigin(request)
+        ) {
+            return NextResponse.json({ message: "Forbidden" }, { status: 403 })
+        }
+
         const requestHeaders = new Headers(request.headers)
+        // Only apotek-mcp gets the shared secret, and nobody can send their own.
+        requestHeaders.delete("x-internal-secret")
+        if (rule.backend === "mcp") {
+            requestHeaders.set("x-internal-secret", process.env.MCP_INTERNAL_SECRET ?? "")
+        }
         requestHeaders.set("x-email", request.auth?.user?.email ?? "")
         // The user's name, e.g. for the keterangan of Vmedis journal entries
         // HRIS posts. Percent-encoded: header values can't hold every name.

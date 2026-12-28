@@ -102,3 +102,23 @@ test("Penjualan Barang ED: ADMIN and STAFF use it; only ADMIN changes a recipien
     const list = findApiRule("/api/ed-sales/candidates")!
     assert.equal(apiTargetPath(list, "/api/ed-sales/candidates"), "/v1/ed-sales/candidates")
 })
+
+test("Asisten AI: only admins open the page and the API; anyone reaches the connect page", () => {
+    assert.equal(isPageAllowed("/assistant", Role.ADMIN), true)
+    for (const role of [Role.STAFF, Role.RESELLER, Role.GUEST]) {
+        assert.equal(isPageAllowed("/assistant", role), false)
+        // The connect page explains the denial itself.
+        assert.equal(isPageAllowed("/assistant/connect", role), true)
+        assert.equal(isApiAllowed("/api/assistant/connect/abc", "GET", role), false)
+        assert.equal(isApiAllowed("/api/assistant/connect/abc", "POST", role), false)
+        assert.equal(isApiAllowed("/api/assistant/connections/abc", "DELETE", role), false)
+    }
+    // Nothing else under /assistant is open.
+    assert.equal(isPageAllowed("/assistant/other", Role.GUEST), false)
+
+    const rule = findApiRule("/api/assistant/connections/abc")
+    assert.ok(rule)
+    assert.equal(rule.backend, "mcp")
+    assert.equal(apiTargetPath(rule, "/api/assistant/connections/abc"), "/internal/v1/connections/abc")
+    assert.equal(isApiAllowed("/api/assistant/connect/abc", "POST", Role.ADMIN), true)
+})

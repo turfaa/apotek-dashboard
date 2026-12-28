@@ -47,9 +47,16 @@ export const pageRules: PageRule[] = [
 
     { pattern: "/salary/**", roles: ADMIN },
     { pattern: "/employees/**", roles: ADMIN },
+
+    // Asisten AI: the server address and the connected assistants.
+    { pattern: "/assistant", roles: ADMIN },
+    // Assistants send the browser here to connect. Open to every role: it
+    // offers sign-in and explains a denial itself, instead of the silent
+    // redirect to "/". It grants nothing: apotek-mcp checks the live role.
+    { pattern: "/assistant/connect", roles: ALL_ROLES },
 ]
 
-export type Backend = "vmedis" | "hris"
+export type Backend = "vmedis" | "hris" | "mcp"
 
 export interface ApiRule {
     // Path prefix under the dashboard; matches the prefix and everything under
@@ -268,6 +275,16 @@ export const apiRules: ApiRule[] = [
         source: "/api/ed-sales/vmedis-accounts",
         backend: "hris",
         target: "/v1/ed-sales/vmedis-accounts",
+        read: ADMIN,
+        write: ADMIN,
+    },
+
+    // apotek-mcp's internal API: connect requests and connections. proxy.ts
+    // adds the shared secret; apotek-mcp checks the live role again.
+    {
+        source: "/api/assistant",
+        backend: "mcp",
+        target: "/internal/v1",
         read: ADMIN,
         write: ADMIN,
     },

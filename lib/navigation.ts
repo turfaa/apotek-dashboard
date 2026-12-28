@@ -115,6 +115,7 @@ const menu: NavGroup[] = [
             { name: "Jenis Pekerjaan", href: "/works/types" },
             { name: "Jenis Kehadiran", href: "/attendances/types" },
             { name: "Token Vmedis", href: "/vmedis/tokens" },
+            { name: "Asisten AI", href: "/assistant" },
         ],
     },
 ]

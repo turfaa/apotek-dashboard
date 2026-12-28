@@ -6,7 +6,8 @@
 //
 //   npm run stub-api                 # listens on http://127.0.0.1:4010
 //   VMEDIS_PROXY_URL=http://127.0.0.1:4010/vmedis/api \
-//   HRIS_PROXY_URL=http://127.0.0.1:4010/hris/api npm run build
+//   HRIS_PROXY_URL=http://127.0.0.1:4010/hris/api \
+//   MCP_INTERNAL_URL=http://127.0.0.1:4010/mcp MCP_INTERNAL_SECRET=stub npm run build
 //
 // Unknown routes return 404 and are logged, so missing fixtures are easy to
 // spot. Writes (POST/PUT/PATCH/DELETE) are accepted and echoed back; nothing
@@ -1760,6 +1761,40 @@ const hris = [
     ["GET", /^\/v1\/salary\/(\d{4}-\d{2})\/(\d+)$/, (m) => salary(Number(m[2]), m[1])],
 ]
 
+// apotek-mcp's internal API (/internal/v1). Every request needs the shared
+// secret and an admin, like the real one; any secret is accepted here.
+const connectRequest = (id) => ({
+    id,
+    client: { id: "https://claude.ai/oauth/claude-code-client-metadata", name: "Claude Code", host: "claude.ai" },
+    redirectUri: "http://localhost:53682/callback",
+    redirectHost: "localhost:53682",
+    localRedirect: true,
+    requestedScopes: ["apotek.read", "apotek.write", "offline_access"],
+    account: { email: "admin@example.com", name: "Admin" },
+    createdAt: iso(new Date(now.getTime() - 30 * 1000)),
+    expiresAt: iso(new Date(now.getTime() + 10 * 60 * 1000)),
+})
+
+const connections = [
+    { id: "c1", clientId: "https://claude.ai/oauth/claude-code-client-metadata", clientName: "Claude Code", adminEmail: "admin@example.com", adminName: "Admin", scopes: "apotek.read apotek.write offline_access", createdAt: iso(daysAgo(3)), lastUsedAt: iso(daysAgo(0)), endedAt: null, endReason: "" },
+    { id: "c2", clientId: "https://chatgpt.com/oauth/client.json", clientName: "ChatGPT", adminEmail: "admin@example.com", adminName: "Admin", scopes: "apotek.read offline_access", createdAt: iso(daysAgo(10)), lastUsedAt: null, endedAt: iso(daysAgo(1)), endReason: "disconnected" },
+]
+
+const mcpAdminOnly = (handler) => (m, body, q, headers) => {
+    if (!headers["x-internal-secret"]) return raw(401, {}, { error: "unauthorized" })
+    if (!String(headers["x-email"] ?? "").startsWith("admin@")) return raw(403, {}, { error: "not_admin", message: "Only admins can connect an assistant." })
+    return handler(m, body, q, headers)
+}
+
+const mcp = [
+    ["GET", /^\/internal\/v1\/server$/, mcpAdminOnly(() => ({ url: "https://mcp.example.com/mcp" }))],
+    // "expired" in the ID: an expired or used request.
+    ["GET", /^\/internal\/v1\/connect\/([A-Za-z0-9_-]+)$/, mcpAdminOnly((m) => m[1].includes("expired") ? raw(404, {}, { error: "expired" }) : connectRequest(m[1]))],
+    ["POST", /^\/internal\/v1\/connect\/([A-Za-z0-9_-]+)$/, mcpAdminOnly((m) => ({ redirectTo: `https://mcp.example.com/authorize/${m[1]}` }))],
+    ["GET", /^\/internal\/v1\/connections$/, mcpAdminOnly(() => ({ connections }))],
+    ["DELETE", /^\/internal\/v1\/connections\/([A-Za-z0-9_-]+)$/, mcpAdminOnly(() => raw(204, {}, undefined))],
+]
+
 // ---------------------------------------------------------------------------
 // Server
 // ---------------------------------------------------------------------------
@@ -1785,12 +1820,12 @@ function send(res, status, body) {
 
 const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://stub")
-    const match = url.pathname.match(/^\/(vmedis|hris)\/api(\/.*)$/)
+    const match = url.pathname.match(/^\/(vmedis|hris|mcp)(?:\/api)?(\/.*)$/)
     const body = await readBody(req)
 
     if (match) {
         const [, service, path] = match
-        const routes = service === "vmedis" ? vmedis : hris
+        const routes = { vmedis, hris, mcp }[service]
 
         for (const [method, pattern, handler] of routes) {
             const m = path.match(pattern)
@@ -1828,4 +1863,5 @@ server.listen(PORT, "127.0.0.1", () => {
     console.log(`Stub API listening on http://127.0.0.1:${PORT}`)
     console.log(`  VMEDIS_PROXY_URL=http://127.0.0.1:${PORT}/vmedis/api`)
     console.log(`  HRIS_PROXY_URL=http://127.0.0.1:${PORT}/hris/api`)
+    console.log(`  MCP_INTERNAL_URL=http://127.0.0.1:${PORT}/mcp`)
 })

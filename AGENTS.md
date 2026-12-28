@@ -74,7 +74,9 @@ which serves fake fixtures for every endpoint the app uses:
 ```bash
 npm run stub-api   # http://127.0.0.1:4010, logs any route it has no fixture for
 VMEDIS_PROXY_URL=http://127.0.0.1:4010/vmedis/api \
-HRIS_PROXY_URL=http://127.0.0.1:4010/hris/api npm run build   # or npm run dev / npm start
+HRIS_PROXY_URL=http://127.0.0.1:4010/hris/api \
+MCP_INTERNAL_URL=http://127.0.0.1:4010/mcp MCP_INTERNAL_SECRET=stub \
+npm run build   # or npm run dev / npm start
 ```
 
 Signing in still needs Google OAuth. For local testing, mint an admin session cookie
@@ -303,6 +305,8 @@ Required environment variables:
 # Backend APIs
 VMEDIS_PROXY_URL       # Pharmacy/sales API
 HRIS_PROXY_URL         # Human Resources API
+MCP_INTERNAL_URL       # apotek-mcp's internal port (Asisten AI), e.g. http://apotek-mcp.apotek-mcp:8081
+MCP_INTERNAL_SECRET    # Shared secret sent to apotek-mcp as X-Internal-Secret (server side only)
 
 # NextAuth
 AUTH_SECRET            # Encryption secret
