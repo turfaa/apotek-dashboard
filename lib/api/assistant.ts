@@ -22,6 +22,9 @@ export interface ConnectRequest {
     // The code goes to a program on the computer that is connecting.
     localRedirect: boolean
     requestedScopes: string[]
+    // The assistant asked for salary, journal and bank data (apotek.payroll),
+    // so the page may offer it. apotek-mcp refuses it otherwise.
+    payrollOffered: boolean
     account: { email: string; name: string }
     createdAt: string
     expiresAt: string
@@ -138,4 +141,9 @@ export async function getServerAddress(session: Session | null): Promise<Result<
 // Labels for scopes, as the connect page names the choices.
 export function accessLabel(scopes: string): string {
     return scopes.split(" ").includes("apotek.write") ? "Baca dan ubah" : "Baca saja"
+}
+
+// Whether a connection includes salary, journal and bank data.
+export function includesPayroll(scopes: string): boolean {
+    return scopes.split(" ").includes("apotek.payroll")
 }

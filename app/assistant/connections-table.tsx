@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { accessLabel, type Connection } from "@/lib/api/assistant"
+import { accessLabel, includesPayroll, type Connection } from "@/lib/api/assistant"
 import { Unplug } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
@@ -55,7 +55,16 @@ export function ConnectionsTable({ connections }: { connections: Connection[] })
                         <TableRow key={c.id}>
                             <TableCell className="font-medium">{c.clientName}</TableCell>
                             <TableCell>{c.adminName || c.adminEmail}</TableCell>
-                            <TableCell>{accessLabel(c.scopes)}</TableCell>
+                            <TableCell>
+                                <div className="flex flex-col">
+                                    <span>{accessLabel(c.scopes)}</span>
+                                    {includesPayroll(c.scopes) && (
+                                        <span className="text-xs text-muted-foreground">
+                                            Termasuk gaji, jurnal, dan rekening bank
+                                        </span>
+                                    )}
+                                </div>
+                            </TableCell>
                             <TableCell>{formatTime(c.createdAt)}</TableCell>
                             <TableCell>{formatTime(c.lastUsedAt)}</TableCell>
                             <TableCell>

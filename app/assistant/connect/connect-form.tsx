@@ -35,6 +35,8 @@ export function ConnectForm({ request }: { request: ConnectRequest }): React.Rea
     const offered = request.requestedScopes.includes("apotek.write")
         ? choices
         : choices.filter((c) => c.value === "read")
+    // Off by default (FR-23), and offered only if the assistant asked for it.
+    const [payroll, setPayroll] = useState(false)
     const [busy, setBusy] = useState<"approve" | "refuse" | null>(null)
     const [error, setError] = useState<string | null>(null)
 
@@ -45,7 +47,11 @@ export function ConnectForm({ request }: { request: ConnectRequest }): React.Rea
             const res = await fetch(`/api/assistant/connect/${encodeURIComponent(request.id)}`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(decision === "approve" ? { decision, access } : { decision }),
+                body: JSON.stringify(
+                    decision === "approve"
+                        ? { decision, access, payroll: request.payrollOffered && payroll }
+                        : { decision },
+                ),
             })
             const body = await res.json().catch(() => null)
             if (!res.ok) {
@@ -140,6 +146,28 @@ export function ConnectForm({ request }: { request: ConnectRequest }): React.Rea
                         </label>
                     ))}
                 </fieldset>
+
+                {request.payrollOffered && (
+                    <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border p-3 has-[:checked]:border-primary">
+                        <input
+                            type="checkbox"
+                            name="payroll"
+                            checked={payroll}
+                            onChange={(e) => setPayroll(e.target.checked)}
+                            className="mt-1"
+                        />
+                        <span className="flex flex-col">
+                            <span className="text-sm font-medium">
+                                Sertakan gaji, jurnal, dan rekening bank
+                            </span>
+                            <span className="text-sm text-muted-foreground">
+                                Asisten dapat melihat gaji dan bonus karyawan, jurnal keuangan, serta
+                                nomor rekening bank karyawan dan supplier. Tanpa ini, data tersebut
+                                tidak ditampilkan.
+                            </span>
+                        </span>
+                    </label>
+                )}
 
                 <p className="text-sm text-muted-foreground">
                     Isi pertanyaan Anda dan data yang dibaca asisten dikirim ke penyedia AI.

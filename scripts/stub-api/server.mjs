@@ -1769,14 +1769,15 @@ const connectRequest = (id) => ({
     redirectUri: "http://localhost:53682/callback",
     redirectHost: "localhost:53682",
     localRedirect: true,
-    requestedScopes: ["apotek.read", "apotek.write", "offline_access"],
+    requestedScopes: ["apotek.read", "apotek.write", "apotek.payroll", "offline_access"],
+    payrollOffered: true,
     account: { email: "admin@example.com", name: "Admin" },
     createdAt: iso(new Date(now.getTime() - 30 * 1000)),
     expiresAt: iso(new Date(now.getTime() + 10 * 60 * 1000)),
 })
 
 const connections = [
-    { id: "c1", clientId: "https://claude.ai/oauth/claude-code-client-metadata", clientName: "Claude Code", adminEmail: "admin@example.com", adminName: "Admin", scopes: "apotek.read apotek.write offline_access", createdAt: iso(daysAgo(3)), lastUsedAt: iso(daysAgo(0)), endedAt: null, endReason: "" },
+    { id: "c1", clientId: "https://claude.ai/oauth/claude-code-client-metadata", clientName: "Claude Code", adminEmail: "admin@example.com", adminName: "Admin", scopes: "apotek.read apotek.write apotek.payroll offline_access", createdAt: iso(daysAgo(3)), lastUsedAt: iso(daysAgo(0)), endedAt: null, endReason: "" },
     { id: "c2", clientId: "https://chatgpt.com/oauth/client.json", clientName: "ChatGPT", adminEmail: "admin@example.com", adminName: "Admin", scopes: "apotek.read offline_access", createdAt: iso(daysAgo(10)), lastUsedAt: null, endedAt: iso(daysAgo(1)), endReason: "disconnected" },
 ]
 
