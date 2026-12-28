@@ -28,6 +28,7 @@ import {
     refineBankAccount,
     saveBankAccount,
 } from "../../bank-account-fields"
+import { EmailField, emailFields } from "../../email-field"
 
 const formSchema = z.object({
     name: z.string().min(2, {
@@ -40,6 +41,7 @@ const formSchema = z.object({
     isActive: z.boolean(),
     vmedisSalesmanName: z.string().max(200, { message: "Maksimal 200 karakter." }),
     vmedisCashierUsername: z.string().max(200, { message: "Maksimal 200 karakter." }),
+    ...emailFields,
     ...bankAccountFields,
 }).superRefine(refineBankAccount)
 
@@ -62,6 +64,7 @@ export function EditEmployeeForm({ employee, bankAccount, vmedisAccounts }: Edit
             isActive: employee.isActive,
             vmedisSalesmanName: employee.vmedisSalesmanName ?? "",
             vmedisCashierUsername: employee.vmedisCashierUsername ?? "",
+            email: employee.email ?? "",
             ...bankAccountDefaults(bankAccount),
         },
     })
@@ -73,6 +76,7 @@ export function EditEmployeeForm({ employee, bankAccount, vmedisAccounts }: Edit
                 shiftFee: values.shiftFee,
                 showInAttendances: values.showInAttendances,
                 isActive: values.isActive,
+                email: values.email,
                 vmedisSalesmanName: values.vmedisSalesmanName.trim(),
                 vmedisCashierUsername: values.vmedisCashierUsername.trim(),
             })
@@ -107,7 +111,7 @@ export function EditEmployeeForm({ employee, bankAccount, vmedisAccounts }: Edit
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-                <FormSection title="Data karyawan" description="Nama dan gaji per shift.">
+                <FormSection title="Data karyawan" description="Nama, gaji per shift dan email.">
                     <FormField
                         control={form.control}
                         name="name"
@@ -138,6 +142,7 @@ export function EditEmployeeForm({ employee, bankAccount, vmedisAccounts }: Edit
                             </FormItem>
                         )}
                     />
+                    <EmailField />
                 </FormSection>
                 <FormSection title="Status" description="Di mana karyawan ini muncul.">
                     <FormField

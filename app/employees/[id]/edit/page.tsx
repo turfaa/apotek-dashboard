@@ -37,7 +37,7 @@ export default async function EditEmployeePage({
         <main className="p-4 md:p-10 mx-auto max-w-7xl">
             <PageHeader
                 title="Edit Karyawan"
-                description="Ubah data karyawan, gaji per shift, akun Vmedis dan rekening bank mereka."
+                description="Ubah data karyawan, gaji per shift, email, akun Vmedis dan rekening bank mereka."
                 back={{ href: "/employees", label: "Data Karyawan" }}
             />
             <div className="max-w-4xl">

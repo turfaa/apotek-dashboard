@@ -717,6 +717,9 @@ export interface BIFASTRow {
     bankName: string
     accountNumber: string
     accountName: string
+    // The address OCBC notifies of the transfer. Empty when the employee has
+    // none; older HRIS versions do not send it yet.
+    email?: string
     eligible: boolean
     reason: BIFASTIneligibleReason | null
 }

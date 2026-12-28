@@ -141,16 +141,21 @@ const employees = [
     { id: 2, name: "Budi", shiftFee: "70000", showInAttendances: true, isActive: true },
     { id: 3, name: "Citra", shiftFee: "80000", showInAttendances: false, isActive: true },
     { id: 4, name: "Dewi", shiftFee: "72000", showInAttendances: true, isActive: false },
-].map((e) => ({ ...e, vmedisSalesmanName: null, vmedisCashierUsername: null, createdAt: iso(daysAgo(365)), updatedAt: iso(daysAgo(30)) }))
+].map((e) => ({ ...e, email: null, vmedisSalesmanName: null, vmedisCashierUsername: null, createdAt: iso(daysAgo(365)), updatedAt: iso(daysAgo(30)) }))
 // Vmedis accounts of the employees, for Penjualan Barang ED.
-Object.assign(employees[0], { vmedisSalesmanName: "Andi Sales", vmedisCashierUsername: "kasir.andi" })
+Object.assign(employees[0], { email: "andi@example.com", vmedisSalesmanName: "Andi Sales", vmedisCashierUsername: "kasir.andi" })
 Object.assign(employees[1], { vmedisCashierUsername: "kasir.budi" })
 
-// Like apotek-hris: a blank Vmedis name unlinks, a missing one is kept, and
+// Like apotek-hris: a blank email is removed, a missing one is kept, and an
+// invalid one is refused. A blank Vmedis name unlinks, a missing one is kept, and
 // one name belongs to one employee at most.
 function updateEmployee(m, body) {
     const employee = employees.find((e) => e.id === Number(m[1]))
     if (!employee || !body?.name) return raw(400, {}, { error: "invalid request" })
+    const email = body.email === undefined || body.email === null ? employee.email : String(body.email).trim() || null
+    if (email !== null && (email.length > 100 || !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email))) {
+        return raw(400, {}, { message: "alamat email tidak valid" })
+    }
     const links = {}
     for (const field of ["vmedisSalesmanName", "vmedisCashierUsername"]) {
         if (body[field] === undefined || body[field] === null) continue
@@ -163,6 +168,7 @@ function updateEmployee(m, body) {
     }
     Object.assign(employee, {
         name: body.name,
+        email,
         shiftFee: String(body.shiftFee ?? employee.shiftFee),
         showInAttendances: body.showInAttendances ?? employee.showInAttendances,
         isActive: body.isActive ?? employee.isActive,
@@ -779,6 +785,7 @@ function bifastRows(month, employeeID) {
                 bankName: account?.bankName ?? "",
                 accountNumber: account?.accountNumber ?? "",
                 accountName: account?.accountName ?? "",
+                email: employees.find((e) => e.id === s.employeeID)?.email ?? "",
                 eligible,
                 reason: eligible ? null : account === null ? "missing_bank_account" : "non_positive_total",
             }

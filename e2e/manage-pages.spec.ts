@@ -97,3 +97,23 @@ test("Daftar Supplier: a card per supplier on phones, with every field", async (
     await expect(page.locator("main table").filter({ visible: true })).toHaveCount(1)
     await expect(cards).toHaveCount(0)
 })
+
+test("Edit Karyawan: the email can be set, changed and removed", async ({ page }) => {
+    // Employee 2 has no email in the stub, and no other test edits them.
+    const email = page.getByLabel("Email (opsional)")
+    const save = page.getByRole("button", { name: "Simpan perubahan" })
+
+    await page.goto("/employees/2/edit")
+    await expect(email).toHaveValue("")
+    await email.fill("bukan email")
+    await save.click()
+    await expect(page.getByText("Alamat email tidak valid.")).toBeVisible()
+
+    for (const value of ["budi@example.com", "budi.baru@example.com", ""]) {
+        await email.fill(value)
+        await save.click()
+        await page.waitForURL("**/employees")
+        await page.goto("/employees/2/edit")
+        await expect(email).toHaveValue(value)
+    }
+})

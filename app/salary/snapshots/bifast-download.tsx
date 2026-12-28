@@ -295,6 +295,9 @@ function TransferRow({ row, checked, onToggle, disabled, rupiahFormat }: Transfe
                 <label htmlFor={inputID} className="block">
                     {row.employeeName}
                 </label>
+                {row.eligible && row.email && (
+                    <p className="text-xs font-normal text-muted-foreground [overflow-wrap:anywhere]">Notifikasi ke {row.email}</p>
+                )}
                 {row.reason && (
                     <div className="flex flex-wrap items-center gap-2 mt-1">
                         <Badge variant="outline" className="border-orange-300 text-orange-800 dark:text-orange-200">

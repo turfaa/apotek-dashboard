@@ -69,3 +69,13 @@ test("Snapshot detail: posting is the main action, delete is not solid red", asy
     expect(p!.x).toBeLessThan(d!.x)
     await expect(del).not.toHaveClass(/bg-destructive/)
 })
+
+test("Unduh File Transfer OCBC: shows who OCBC will notify by email", async ({ page }) => {
+    // The stub's snapshots are of this month; the page opens on the last one.
+    const month = (await (await page.request.get("/api/salary/snapshots")).json())[0].month
+    await page.goto(`/salary/snapshots?month=${month}`)
+    await page.getByRole("button", { name: "Unduh File Transfer OCBC" }).click()
+    const dialog = page.getByRole("dialog")
+    await expect(dialog.getByRole("row").filter({ hasText: "Andi" })).toContainText("Notifikasi ke andi@example.com")
+    await expect(dialog.getByText(/^Notifikasi ke/)).toHaveCount(1)
+})

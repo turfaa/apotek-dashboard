@@ -25,6 +25,7 @@ import {
     refineBankAccount,
     saveBankAccount,
 } from "../bank-account-fields"
+import { EmailField, emailFields } from "../email-field"
 
 const formSchema = z.object({
     name: z.string().min(2, {
@@ -33,6 +34,7 @@ const formSchema = z.object({
     shiftFee: z.number().positive({
         message: "Gaji per shift harus berupa angka positif.",
     }),
+    ...emailFields,
     ...bankAccountFields,
 }).superRefine(refineBankAccount)
 
@@ -43,6 +45,7 @@ export function EmployeeForm() {
         defaultValues: {
             name: "",
             shiftFee: 0,
+            email: "",
             ...bankAccountDefaults(null),
         },
     })
@@ -50,7 +53,7 @@ export function EmployeeForm() {
     async function onSubmit(values: z.infer<typeof formSchema>) {
         let employeeID: number
         try {
-            const employee = await createEmployee(values.name, values.shiftFee)
+            const employee = await createEmployee(values.name, values.shiftFee, values.email)
             employeeID = employee.id
         } catch (error) {
             toast.error("Gagal menambahkan karyawan")
@@ -77,7 +80,7 @@ export function EmployeeForm() {
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-                <FormSection title="Data karyawan" description="Nama dan gaji per shift.">
+                <FormSection title="Data karyawan" description="Nama, gaji per shift dan email.">
                     <FormField
                         control={form.control}
                         name="name"
@@ -108,6 +111,7 @@ export function EmployeeForm() {
                             </FormItem>
                         )}
                     />
+                    <EmailField />
                 </FormSection>
                 <BankAccountFields />
                 <FormActions

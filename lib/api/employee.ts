@@ -7,6 +7,9 @@ export interface Employee {
     shiftFee: number
     showInAttendances: boolean
     isActive: boolean
+    // Where OCBC notifies the employee of their salary transfer. Null when
+    // none. STAFF can read it through the API, but only ADMIN pages show it.
+    email: string | null
     // The employee's name as Sales and username as Kasir in Vmedis, used to
     // find who gets the bonus of a Penjualan Barang ED. Null when unlinked.
     vmedisSalesmanName: string | null
@@ -21,6 +24,7 @@ export interface UnderlyingEmployee {
     shiftFee: string
     showInAttendances: boolean
     isActive?: boolean
+    email?: string | null
     vmedisSalesmanName?: string | null
     vmedisCashierUsername?: string | null
     createdAt: string
@@ -58,6 +62,7 @@ export function convertUnderlyingEmployee(
         showInAttendances: underlyingEmployee.showInAttendances,
         // Older HRIS versions do not send isActive yet.
         isActive: underlyingEmployee.isActive ?? true,
+        email: underlyingEmployee.email ?? null,
         vmedisSalesmanName: underlyingEmployee.vmedisSalesmanName ?? null,
         vmedisCashierUsername: underlyingEmployee.vmedisCashierUsername ?? null,
         createdAt: new Date(underlyingEmployee.createdAt),
@@ -90,12 +95,14 @@ export async function getEmployee(
 export async function createEmployee(
     name: string,
     shiftFee: number,
+    // Empty for none.
+    email: string,
     session?: Session | null,
 ): Promise<Employee> {
     return fetchAPI<Employee>(
         "POST",
         "/employees",
-        { name, shiftFee },
+        { name, shiftFee, email },
         {},
         {
             forHRIS: true,
@@ -109,6 +116,8 @@ export interface UpdateEmployeeRequest {
     shiftFee: number
     showInAttendances: boolean
     isActive: boolean
+    // An empty string removes it.
+    email: string
     // An empty string unlinks the Vmedis account.
     vmedisSalesmanName: string
     vmedisCashierUsername: string
