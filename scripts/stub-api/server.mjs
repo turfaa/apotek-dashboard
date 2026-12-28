@@ -905,7 +905,7 @@ const saleInvoices = Array.from({ length: 60 }, (_, i) => {
         salesman: i % 4 === 0 ? "Yola" : "",
         patient: i % 3 === 0 ? `Pasien ${i}` : "",
         doctor: i % 7 === 0 ? "dr. Contoh" : "",
-        payment: ["TUNAI", "TUNAI", "QRIS", "DEBIT"][i % 4],
+        payment: ["TUNAI", "TUNAI", "KARTU", "KREDIT"][i % 4],
         lines,
         total: lines.reduce((sum, l) => sum + l.total, 0),
     }
@@ -985,7 +985,9 @@ function listSaleInvoices(_m, _b, q) {
                 countAndTotal(xs, "Total Penjualan"),
                 { label: "Banyak Faktur", value: String(xs.length), sub: `rata-rata ${rupiah(xs.length ? total / xs.length : 0)} / faktur` },
                 countAndTotal(cash, "Tunai"),
-                countAndTotal(xs.filter((s) => s.payment !== "TUNAI"), "Non-tunai (QRIS, Debit, dll.)"),
+                countAndTotal(xs.filter((s) => s.payment !== "TUNAI"), "Non-tunai"),
+                countAndTotal(xs.filter((s) => s.payment === "KARTU"), "Kartu (EDC + transfer)"),
+                countAndTotal(xs.filter((s) => s.payment === "KREDIT"), "Kredit"),
             ]
         },
         header: ["Waktu", "No. Faktur", "Shift", "Kasir", "Sales", "Pasien", "Dokter", "Jenis", "Item", "Total"],
