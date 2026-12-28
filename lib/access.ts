@@ -54,6 +54,12 @@ export const pageRules: PageRule[] = [
     // offers sign-in and explains a denial itself, instead of the silent
     // redirect to "/". It grants nothing: apotek-mcp checks the live role.
     { pattern: "/assistant/connect", roles: ALL_ROLES },
+    // Assistants send the admin here to approve an action. Open to every role
+    // for the same reason: it offers sign-in and comes back. It shows nothing
+    // without an admin: apotek-mcp checks the live role, and only the admin
+    // who asked can decide.
+    { pattern: "/assistant/approvals/*", roles: ALL_ROLES },
+    { pattern: "/assistant/activity", roles: ADMIN },
 ]
 
 export type Backend = "vmedis" | "hris" | "mcp"
@@ -279,7 +285,8 @@ export const apiRules: ApiRule[] = [
         write: ADMIN,
     },
 
-    // apotek-mcp's internal API: connect requests and connections. proxy.ts
+    // apotek-mcp's internal API: connect requests, connections, approvals and
+    // activity. proxy.ts
     // adds the shared secret; apotek-mcp checks the live role again.
     {
         source: "/api/assistant",

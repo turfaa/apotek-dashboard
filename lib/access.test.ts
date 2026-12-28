@@ -112,9 +112,18 @@ test("Asisten AI: only admins open the page and the API; anyone reaches the conn
         assert.equal(isApiAllowed("/api/assistant/connect/abc", "GET", role), false)
         assert.equal(isApiAllowed("/api/assistant/connect/abc", "POST", role), false)
         assert.equal(isApiAllowed("/api/assistant/connections/abc", "DELETE", role), false)
+        // So does the approval page; deciding and the activity log are admins' only.
+        assert.equal(isPageAllowed("/assistant/approvals/abc", role), true)
+        assert.equal(isPageAllowed("/assistant/activity", role), false)
+        assert.equal(isApiAllowed("/api/assistant/approvals/abc", "GET", role), false)
+        assert.equal(isApiAllowed("/api/assistant/approvals/abc/approve", "POST", role), false)
+        assert.equal(isApiAllowed("/api/assistant/activity", "GET", role), false)
     }
+    assert.equal(isPageAllowed("/assistant/activity", Role.ADMIN), true)
+    assert.equal(isApiAllowed("/api/assistant/approvals/abc/approve", "POST", Role.ADMIN), true)
     // Nothing else under /assistant is open.
     assert.equal(isPageAllowed("/assistant/other", Role.GUEST), false)
+    assert.equal(isPageAllowed("/assistant/approvals", Role.GUEST), false)
 
     const rule = findApiRule("/api/assistant/connections/abc")
     assert.ok(rule)

@@ -5,7 +5,10 @@ import { PageHeader } from "@/components/page-header"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Role } from "@/lib/api/auth"
-import { getConnections, getServerAddress } from "@/lib/api/assistant"
+import { getActivity, getApprovals, getConnections, getServerAddress } from "@/lib/api/assistant"
+import Link from "next/link"
+import { ActivityTable } from "./activity-table"
+import { ApprovalsList } from "./approvals-list"
 import { requireRole } from "@/lib/require-role"
 import { Session } from "next-auth"
 import { ConnectionsTable } from "./connections-table"
@@ -33,6 +36,21 @@ export default async function AssistantPage(): Promise<React.ReactElement> {
 
             <Card>
                 <CardHeader>
+                    <CardTitle>Persetujuan</CardTitle>
+                    <CardDescription>
+                        Tindakan berisiko yang diminta asisten. Hanya admin yang meminta yang dapat
+                        menyetujui, dalam 15 menit.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Suspense fallback={<Skeleton className="h-24 w-full" />}>
+                        <Approvals session={session} />
+                    </Suspense>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
                     <CardTitle>Asisten yang terhubung</CardTitle>
                     <CardDescription>
                         Putuskan koneksi yang tidak dipakai lagi. Panggilan berikutnya dari
@@ -42,6 +60,22 @@ export default async function AssistantPage(): Promise<React.ReactElement> {
                 <CardContent>
                     <Suspense fallback={<Skeleton className="h-24 w-full" />}>
                         <Connections session={session} />
+                    </Suspense>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Aktivitas terakhir</CardTitle>
+                    <CardDescription>
+                        <Link href="/assistant/activity" className="underline underline-offset-4">
+                            Lihat semua aktivitas
+                        </Link>
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Suspense fallback={<Skeleton className="h-24 w-full" />}>
+                        <RecentActivity session={session} />
                     </Suspense>
                 </CardContent>
             </Card>
@@ -108,4 +142,43 @@ async function Connections({ session }: { session: Session | null }): Promise<Re
         )
     }
     return <ConnectionsTable connections={result.data} />
+}
+
+async function Approvals({ session }: { session: Session | null }): Promise<React.ReactElement> {
+    const result = await getApprovals(session)
+    if (!result.ok) {
+        return (
+            <EmptyState
+                tone="error"
+                title="Persetujuan tidak dapat dimuat"
+                description="Layanan asisten sedang tidak tersedia. Coba lagi nanti."
+            />
+        )
+    }
+    if (result.data.length === 0) {
+        return (
+            <EmptyState
+                title="Tidak ada permintaan"
+                description="Permintaan persetujuan dari asisten dalam 30 hari terakhir muncul di sini."
+            />
+        )
+    }
+    return <ApprovalsList approvals={result.data} />
+}
+
+async function RecentActivity({ session }: { session: Session | null }): Promise<React.ReactElement> {
+    const [activity, connections] = await Promise.all([getActivity(session, 10), getConnections(session)])
+    if (!activity.ok) {
+        return (
+            <EmptyState
+                tone="error"
+                title="Aktivitas tidak dapat dimuat"
+                description="Layanan asisten sedang tidak tersedia. Coba lagi nanti."
+            />
+        )
+    }
+    if (activity.data.length === 0) {
+        return <EmptyState title="Belum ada aktivitas" description="Panggilan asisten akan muncul di sini." />
+    }
+    return <ActivityTable activity={activity.data} connections={connections.ok ? connections.data : []} />
 }

@@ -1781,6 +1781,65 @@ const connections = [
     { id: "c2", clientId: "https://chatgpt.com/oauth/client.json", clientName: "ChatGPT", adminEmail: "admin@example.com", adminName: "Admin", scopes: "apotek.read offline_access", createdAt: iso(daysAgo(10)), lastUsedAt: null, endedAt: iso(daysAgo(1)), endReason: "disconnected" },
 ]
 
+// Approvals: "approval-file" makes a transfer file, "approval-cancel" cancels a letter
+// (its reason came from the assistant), "approval-other" was asked by another admin,
+// "approval-changed" has data that changed since, "approval-done" succeeded.
+const approvalBase = (id, tool, extra = {}) => ({
+    id, connectionId: "c1", clientId: connections[0].clientId, clientName: "Claude Code",
+    adminEmail: "admin@example.com", adminName: "Admin", tool, summary: { action: tool },
+    status: "pending", createdAt: iso(new Date(now.getTime() - 2 * 60 * 1000)),
+    expiresAt: iso(new Date(now.getTime() + 13 * 60 * 1000)), decidedAt: null, finishedAt: null, ...extra,
+})
+const approvals = [
+    approvalBase("approval-file", "create_debt_payment_file"),
+    approvalBase("approval-cancel", "cancel_purchase_order"),
+    approvalBase("approval-other", "delete_record", { adminEmail: "admin2@example.com", adminName: "Admin Dua" }),
+    approvalBase("approval-changed", "set_bank_account"),
+    approvalBase("approval-done", "post_salary_journal", { status: "succeeded", decidedAt: iso(daysAgo(1)), decidedBy: "admin@example.com", finishedAt: iso(daysAgo(1)), outcome: "Jurnal gaji diposting." }),
+]
+const approvalDetails = {
+    "approval-file": {
+        title: "Buat file pembayaran utang", approveLabel: "Setujui dan buat file",
+        fields: [{ label: "Tanggal transfer", value: "29 Des 2026" }, { label: "Total", value: "Rp 1.500.000" }],
+        tables: [{ title: "Transfer", headers: ["Supplier", "Rekening", "Jumlah"], rows: [
+            { cells: ["PBF Contoh", "Bank Contoh ••••1234", "Rp 1.000.000"] },
+            { cells: ["PBF Lain", "Bank Contoh ••••5678 (diubah 3 hari lalu)", "Rp 500.000"], flag: true },
+        ] }],
+        warnings: ["Rekening PBF Lain diubah dalam 30 hari terakhir. Pastikan benar sebelum menyetujui."],
+    },
+    "approval-cancel": {
+        title: "Batalkan surat pesanan", approveLabel: "Setujui pembatalan",
+        fields: [{ label: "Nomor", value: "SP-0011" }, { label: "Supplier", value: "PBF Contoh" }, { label: "Alasan", value: "Salah supplier", fromAssistant: true }],
+    },
+    "approval-other": { title: "Hapus catatan kerja", approveLabel: "Setujui penghapusan", fields: [{ label: "Catatan", value: "#1, 1 Des 2026" }] },
+    "approval-changed": { title: "Ubah rekening bank", approveLabel: "Setujui perubahan", fields: [{ label: "Supplier", value: "PBF Contoh" }, { label: "Rekening baru", value: "Bank Contoh ••••0001", flag: true }] },
+}
+function showApproval(m, _b, _q, headers) {
+    const a = approvals.find((x) => x.id === m[1])
+    if (!a) return raw(404, {}, { error: "not_found", message: "No such approval." })
+    const pending = a.status === "pending"
+    const changed = a.id === "approval-changed"
+    return { ...a, details: pending ? approvalDetails[a.id] : undefined, changed, canDecide: pending && !changed && a.adminEmail === headers["x-email"] }
+}
+function decideApproval(m, _b, _q, headers) {
+    const a = approvals.find((x) => x.id === m[1])
+    if (!a) return raw(404, {}, { error: "not_found", message: "No such approval." })
+    if (a.adminEmail !== headers["x-email"]) return raw(403, {}, { error: "not_yours", message: "Only the admin who asked for this can decide it." })
+    if (a.status !== "pending") return raw(409, {}, { error: "not_pending", message: "This approval was already decided." })
+    const approve = m[2] === "approve"
+    const done = { ...a, status: approve ? (a.id === "approval-changed" ? "failed" : "succeeded") : "rejected", decidedAt: iso(new Date()), decidedBy: a.adminEmail, finishedAt: iso(new Date()),
+        outcome: approve ? (a.id === "approval-changed" ? "The details changed after the assistant asked, so nothing was done." : "Selesai.") : "" }
+    const file = approve && a.id === "approval-file"
+        ? { name: "pembayaran-utang.txt", contentType: "text/plain", content: Buffer.from("contoh isi file\n").toString("base64") }
+        : undefined
+    return { approval: done, file }
+}
+const activity = [
+    { id: 3, calledAt: iso(new Date(now.getTime() - 60 * 1000)), connectionId: "c1", adminEmail: "admin@example.com", clientId: connections[0].clientId, tool: "cancel_purchase_order", kind: "write", live: false, inputs: { id: 11 }, outcome: "ok", message: "approval succeeded: Surat pesanan SP-0011 dibatalkan.", durationMs: 120, traceId: "" },
+    { id: 2, calledAt: iso(new Date(now.getTime() - 5 * 60 * 1000)), connectionId: "c1", adminEmail: "admin@example.com", clientId: connections[0].clientId, tool: "record_rejected_drug", kind: "write", live: false, inputs: { drugName: "Obat Contoh" }, outcome: "ok", message: "", durationMs: 80, traceId: "" },
+    { id: 1, calledAt: iso(new Date(now.getTime() - 10 * 60 * 1000)), connectionId: "c1", adminEmail: "admin@example.com", clientId: connections[0].clientId, tool: "search_drugs", kind: "read", live: false, inputs: { query: "para" }, outcome: "ok", message: "", durationMs: 40, traceId: "" },
+]
+
 const mcpAdminOnly = (handler) => (m, body, q, headers) => {
     if (!headers["x-internal-secret"]) return raw(401, {}, { error: "unauthorized" })
     if (!String(headers["x-email"] ?? "").startsWith("admin@")) return raw(403, {}, { error: "not_admin", message: "Only admins can connect an assistant." })
@@ -1794,6 +1853,10 @@ const mcp = [
     ["POST", /^\/internal\/v1\/connect\/([A-Za-z0-9_-]+)$/, mcpAdminOnly((m) => ({ redirectTo: `https://mcp.example.com/authorize/${m[1]}` }))],
     ["GET", /^\/internal\/v1\/connections$/, mcpAdminOnly(() => ({ connections }))],
     ["DELETE", /^\/internal\/v1\/connections\/([A-Za-z0-9_-]+)$/, mcpAdminOnly(() => raw(204, {}, undefined))],
+    ["GET", /^\/internal\/v1\/approvals$/, mcpAdminOnly(() => ({ approvals }))],
+    ["GET", /^\/internal\/v1\/approvals\/([A-Za-z0-9_-]+)$/, mcpAdminOnly(showApproval)],
+    ["POST", /^\/internal\/v1\/approvals\/([A-Za-z0-9_-]+)\/(approve|reject)$/, mcpAdminOnly(decideApproval)],
+    ["GET", /^\/internal\/v1\/activity$/, mcpAdminOnly(() => ({ activity }))],
 ]
 
 // ---------------------------------------------------------------------------
