@@ -44,6 +44,11 @@ export interface FilteredList {
     lastUpdatedAt?: string
     /** The list covers today and the data is older than expected. */
     stale: boolean
+    /**
+     * The first date (YYYY-MM-DD) the list's data, or some of its figures,
+     * exist for. A range starting earlier misses records.
+     */
+    coveredSince?: string
 }
 
 /** The detail of one record of a list: header, lines and total breakdown. */
@@ -55,4 +60,27 @@ export interface RecordDetail {
     meta: LabeledValue[]
     items: Table
     totals: LabeledValue[]
+    /** Related records, e.g. the sale a return came from. */
+    links?: RecordLink[]
+    /** Records that took something back from this one, oldest first. */
+    returns?: RecordSection[]
+}
+
+/** A record shown inside another, e.g. a return in its sale invoice. */
+export interface RecordSection {
+    id: string
+    title: string
+    meta: LabeledValue[]
+    items: Table
+    totals: LabeledValue[]
+}
+
+/**
+ * A link to another record: `sale-invoice` ids are invoice numbers,
+ * `sale-return` ids are returns' ids.
+ */
+export interface RecordLink {
+    label: string
+    kind: "sale-invoice" | "sale-return"
+    id: string
 }

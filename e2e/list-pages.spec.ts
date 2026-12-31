@@ -5,6 +5,7 @@ import { signIn } from "./sessions"
 // scrolling, with rows as cards on phones.
 const listPages = [
     "/sales/invoices",
+    "/sales/returns",
     "/procurements/invoices",
     "/sold-drugs",
     "/shifts",

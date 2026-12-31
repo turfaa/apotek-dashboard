@@ -1,11 +1,18 @@
 import { format, parseISO } from "date-fns"
 import { id as idLocale } from "date-fns/locale"
 
-// The on-demand dumps of vmedis-proxy-api (/v1/sales/dump and
-// /v1/procurements/dump): the proxy dumps the given dates from Vmedis in the
+// The on-demand dumps of vmedis-proxy-api (/v1/sales/dump,
+// /v1/sales/returns/dump and /v1/procurements/dump): the proxy dumps the given dates from Vmedis in the
 // background, one run per dump at a time, and can be asked to stop.
 
-export type DumpKind = "sales" | "procurements"
+export type DumpKind = "sales" | "sale-returns" | "procurements"
+
+// The dashboard's API path of each dump (see lib/access.ts).
+export const dumpPaths: Record<DumpKind, string> = {
+    sales: "/api/sales/dump",
+    "sale-returns": "/api/sales/returns/dump",
+    procurements: "/api/procurements/dump",
+}
 
 export type DumpOutcome = "succeeded" | "failed" | "stopped"
 

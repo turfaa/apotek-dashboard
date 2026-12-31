@@ -18,4 +18,13 @@ export interface Table {
 export interface Row {
     id: string
     columns: React.ReactNode[]
+    /** Short marks on the row, e.g. a returned invoice. */
+    badges?: Badge[]
+}
+
+export type BadgeTone = "neutral" | "warning" | "danger"
+
+export interface Badge {
+    label: string
+    tone: BadgeTone
 }

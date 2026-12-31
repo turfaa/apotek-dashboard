@@ -3,10 +3,14 @@ import { fetchAPI } from "./base"
 
 /**
  * The invoice lists of the dashboard, by their v2 path under the backend:
- * the sale invoices (Daftar Penjualan) and the procurement invoices (Daftar
- * Faktur Pembelian). Both are ADMIN only.
+ * the sale invoices (Daftar Penjualan), the sale returns (Retur Penjualan;
+ * a return's id is its Vmedis id, not a number) and the procurement invoices
+ * (Daftar Faktur Pembelian). All are ADMIN only.
  */
-export type InvoiceListPath = "/sales/invoices" | "/procurements/invoices"
+export type InvoiceListPath =
+    | "/sales/invoices"
+    | "/sales/returns"
+    | "/procurements/invoices"
 
 export async function getInvoices(
     path: InvoiceListPath,

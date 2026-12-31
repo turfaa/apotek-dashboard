@@ -1,7 +1,7 @@
-import { DumpKind, DumpStatus, parseDumpStatus } from "@/lib/vmedis-dump"
+import { DumpKind, DumpStatus, dumpPaths, parseDumpStatus } from "@/lib/vmedis-dump"
 
 // Browser calls to the on-demand dumps (see lib/vmedis-dump.ts), through the
-// /api/{sales,procurements}/dump rewrites.
+// /api/{sales,sales/returns,procurements}/dump rewrites.
 
 const POLL_INTERVAL_MS = 2_000
 
@@ -25,7 +25,7 @@ async function call(
     signal?: AbortSignal,
 ): Promise<DumpStatus> {
     const qs = query && query.size > 0 ? `?${query}` : ""
-    const res = await fetch(`/api/${kind}/dump${qs}`, { method, signal })
+    const res = await fetch(`${dumpPaths[kind]}${qs}`, { method, signal })
     const data = (await res.json().catch(() => null)) as Record<string, unknown> | null
     if (res.status === 409 && data !== null) {
         throw new DumpError("Pengambilan untuk tanggal lain sedang berjalan.", 409, parseDumpStatus(data))

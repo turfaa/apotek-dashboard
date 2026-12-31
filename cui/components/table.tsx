@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { Alignment, Table as TableType } from "../types"
+import RowBadges from "./row-badges"
 
 export interface TableProps {
     table: TableType
@@ -170,6 +171,10 @@ function Cards({
                                     ) : (
                                         titleCell
                                     )}
+                                    <RowBadges
+                                        badges={row.badges}
+                                        className="mt-1 flex"
+                                    />
                                 </div>
                                 {value !== undefined && (
                                     <div className="shrink-0 text-right font-semibold tabular-nums">
@@ -273,6 +278,12 @@ function WideTable({
                                         </button>
                                     ) : (
                                         column
+                                    )}
+                                    {index === (linkColumn ?? 0) && (
+                                        <RowBadges
+                                            badges={row.badges}
+                                            className="ml-2 align-middle"
+                                        />
                                     )}
                                 </TableCell>
                             ))}

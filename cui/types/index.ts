@@ -1,4 +1,4 @@
-import { Table, Row, Alignment } from "./table"
+import { Table, Row, Alignment, Badge, BadgeTone } from "./table"
 import { Form, FormField, FormFieldType, Options, Option } from "./form"
 import {
     Stat,
@@ -7,12 +7,16 @@ import {
     Pagination,
     FilteredList,
     RecordDetail,
+    RecordSection,
+    RecordLink,
 } from "./list"
 
 export type {
     Table,
     Row,
     Alignment,
+    Badge,
+    BadgeTone,
     Form,
     FormField,
     FormFieldType,
@@ -24,4 +28,6 @@ export type {
     Pagination,
     FilteredList,
     RecordDetail,
+    RecordSection,
+    RecordLink,
 }

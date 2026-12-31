@@ -46,6 +46,7 @@ const menu: NavGroup[] = [
         icon: "penjualan",
         pages: [
             { name: "Daftar Penjualan", href: "/sales/invoices" },
+            { name: "Retur Penjualan", href: "/sales/returns" },
             { name: "Obat Terjual", href: "/sold-drugs" },
             { name: "Harga Jual Terakhir", href: "/sales/by-drug" },
             { name: "Laporan Shift", href: "/shifts" },

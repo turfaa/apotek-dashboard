@@ -6,7 +6,7 @@ import { apiTargetPath, findApiRule, isApiAllowed, isPageAllowed } from "./acces
 const nonAdmins = [Role.STAFF, Role.RESELLER, Role.GUEST]
 
 test("invoice list pages are ADMIN only inside the ADMIN_STAFF trees", () => {
-    for (const path of ["/sales/invoices", "/procurements/invoices"]) {
+    for (const path of ["/sales/invoices", "/sales/returns", "/procurements/invoices"]) {
         assert.equal(isPageAllowed(path, Role.ADMIN), true, path)
         for (const role of nonAdmins) {
             assert.equal(isPageAllowed(path, role), false, `${path} as ${role}`)
@@ -22,6 +22,8 @@ test("invoice APIs are ADMIN only and reach the v2 endpoints", () => {
     const cases = [
         ["/api/sales/invoices", "/v2/sales/invoices"],
         ["/api/sales/invoices/PJ2612090001", "/v2/sales/invoices/PJ2612090001"],
+        ["/api/sales/returns", "/v2/sales/returns"],
+        ["/api/sales/returns/31", "/v2/sales/returns/31"],
         ["/api/procurements/invoices", "/v2/procurements/invoices"],
         ["/api/procurements/invoices/INV%2F12%2F1", "/v2/procurements/invoices/INV%2F12%2F1"],
     ]
@@ -130,4 +132,16 @@ test("Asisten AI: only admins open the page and the API; anyone reaches the conn
     assert.equal(rule.backend, "mcp")
     assert.equal(apiTargetPath(rule, "/api/assistant/connections/abc"), "/internal/v1/connections/abc")
     assert.equal(isApiAllowed("/api/assistant/connect/abc", "POST", Role.ADMIN), true)
+})
+
+test("only ADMIN can dump sale returns, and the dump wins over the list", () => {
+    const rule = findApiRule("/api/sales/returns/dump")
+    assert.ok(rule)
+    assert.equal(apiTargetPath(rule, "/api/sales/returns/dump"), "/v1/sales/returns/dump")
+    for (const method of ["GET", "POST", "DELETE"]) {
+        assert.equal(isApiAllowed("/api/sales/returns/dump", method, Role.ADMIN), true, method)
+        for (const role of nonAdmins) {
+            assert.equal(isApiAllowed("/api/sales/returns/dump", method, role), false, `${method} as ${role}`)
+        }
+    }
 })

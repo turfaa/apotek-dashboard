@@ -9,6 +9,7 @@ import { DumpKind, DumpStatus, formatDumpRange, runOutcome, runsOver } from "@/l
 
 const nouns: Record<DumpKind, string> = {
     sales: "penjualan",
+    "sale-returns": "retur penjualan",
     procurements: "pembelian",
 }
 

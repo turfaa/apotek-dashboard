@@ -13,7 +13,7 @@ import useSWRInfinite from "swr/infinite"
 import { format } from "date-fns"
 import { id as idLocale } from "date-fns/locale"
 import { Cross2Icon, MagnifyingGlassIcon } from "@radix-ui/react-icons"
-import { Stats, StatsFallback, Table } from "@/cui/components"
+import { RowBadges, Stats, StatsFallback, Table } from "@/cui/components"
 import { Filter, FilteredList, RecordDetail, Row } from "@/cui/types"
 import { InvoiceListPath, getInvoices } from "@/lib/api/invoices"
 import { usePrintMode } from "@/lib/print-mode"
@@ -56,6 +56,10 @@ export interface InvoiceListProps {
     ) => DetailLink[]
     /** Lets the page's dates be dumped again from Vmedis (and stopped). */
     dump?: DumpKind
+    /** What a row is called, e.g. "faktur" (default) or "retur". */
+    noun?: string
+    /** Title a record's dialog with its own title rather than its id. */
+    titleFromRecord?: boolean
 }
 
 export function InvoiceList({
@@ -65,6 +69,8 @@ export function InvoiceList({
     listName,
     detailLinks,
     dump,
+    noun = "faktur",
+    titleFromRecord,
 }: InvoiceListProps): React.ReactElement {
     const searchParams = useSearchParams()
     // Captured once per mount, like the date range picker's own default.
@@ -165,7 +171,7 @@ export function InvoiceList({
 
     const emptyState = (
         <div className="flex flex-col items-center gap-2 py-8 text-center text-muted-foreground">
-            <span>Tidak ada faktur untuk rentang waktu dan filter ini.</span>
+            <span>Tidak ada {noun} untuk rentang waktu dan filter ini.</span>
             {(activeFilters || state.q) && (
                 <Button variant="outline" size="sm" onClick={resetFilters}>
                     Reset filter
@@ -193,8 +199,19 @@ export function InvoiceList({
                     <AlertTitle>Data mungkin belum lengkap</AlertTitle>
                     <AlertDescription>
                         Data terakhir diambil dari Vmedis{" "}
-                        {formatUpdatedAt(data.lastUpdatedAt)}, jadi faktur
+                        {formatUpdatedAt(data.lastUpdatedAt)}, jadi {noun}{" "}
                         terbaru mungkin belum muncul.
+                    </AlertDescription>
+                </Alert>
+            )}
+
+            {data?.coveredSince && from < data.coveredSince && (
+                <Alert className="border-amber-500/50 bg-amber-50 text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
+                    <AlertTitle>Data retur belum lengkap</AlertTitle>
+                    <AlertDescription>
+                        Retur penjualan baru tersedia mulai{" "}
+                        {formatDate(data.coveredSince)}. Retur sebelum tanggal
+                        itu tidak ditampilkan dan tidak dihitung.
                     </AlertDescription>
                 </Alert>
             )}
@@ -314,8 +331,8 @@ export function InvoiceList({
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
                     <span>
                         {isPhone
-                            ? `Menampilkan ${rows.length} dari ${total} faktur`
-                            : `Menampilkan ${firstRow}–${lastRow} dari ${total} faktur`}
+                            ? `Menampilkan ${rows.length} dari ${total} ${noun}`
+                            : `Menampilkan ${firstRow}–${lastRow} dari ${total} ${noun}`}
                         {" · "}
                         Data diperbarui: {formatUpdatedAt(data.lastUpdatedAt)}
                     </span>
@@ -400,6 +417,8 @@ export function InvoiceList({
                     detailLinks &&
                     ((record) => detailLinks(record, { from, until }))
                 }
+                noun={noun}
+                titleFromRecord={titleFromRecord}
             />
         </div>
     )
@@ -407,6 +426,10 @@ export function InvoiceList({
 
 function optionLabel(filter: Filter, value: string): string {
     return filter.options.find((o) => o.value === value)?.label ?? value
+}
+
+function formatDate(date: string): string {
+    return format(new Date(`${date}T00:00:00`), "d MMMM yyyy", { locale: idLocale })
 }
 
 function formatUpdatedAt(lastUpdatedAt?: string): string {
@@ -457,8 +480,11 @@ function InvoiceCards({
                             className="w-full rounded-md border p-3 text-left hover:bg-muted/50"
                         >
                             <div className="flex justify-between gap-3">
-                                <span className="font-medium underline underline-offset-4 break-all">
-                                    {row.columns[invoiceNumberColumn]}
+                                <span className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                    <span className="font-medium underline underline-offset-4 break-all">
+                                        {row.columns[invoiceNumberColumn]}
+                                    </span>
+                                    <RowBadges badges={row.badges} />
                                 </span>
                                 <span className="font-semibold tabular-nums whitespace-nowrap">
                                     {row.columns[totalColumn]}

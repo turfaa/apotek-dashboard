@@ -918,6 +918,33 @@ const saleInvoices = Array.from({ length: 60 }, (_, i) => {
     }
 })
 
+// Sale returns (Retur Penjualan): every fifth invoice had its first line
+// returned, the tenth wholly, some on a later day; the twentieth twice.
+const returnOf = (s, i, lines, returnedAt) => ({
+    id: String(9000 + i),
+    number: `RJ${compactYmd(returnedAt).slice(2)}${String(100 + i)}`,
+    sale: s,
+    returnedAt,
+    shift: `${compactYmd(returnedAt)}-${returnedAt.getHours() < 14 ? "PAGI" : "SIANG"}-andi`,
+    shiftName: returnedAt.getHours() < 14 ? "PAGI" : "SIANG",
+    cashier: "andi",
+    payment: i % 2 ? "NON TUNAI" : "TUNAI",
+    lines,
+    total: lines.reduce((sum, l) => sum + l.total, 0),
+})
+const saleReturns = saleInvoices.flatMap((s, i) => {
+    if (i % 5 !== 0) return []
+    const whole = i === 10
+    // Older invoices were returned the next day, newer ones minutes later.
+    const returnedAt = new Date(s.soldAt.getTime() + (i >= 40 && i % 2 === 0 ? 26 * 60 : 10) * 60 * 1000)
+    const first = returnOf(s, i, whole ? s.lines : s.lines.slice(0, 1).map((l) => ({ ...l, amount: 1, total: l.price - l.discount })), returnedAt)
+    if (i !== 20) return [first]
+    return [first, returnOf(s, 1, s.lines.slice(0, 1).map((l) => ({ ...l, amount: 1, total: l.price })), new Date(returnedAt.getTime() + 60 * 60 * 1000))]
+}).filter((r) => r.returnedAt <= now)
+const returnsOfSale = (s) => saleReturns.filter((r) => r.sale === s)
+const returnedTotal = (s) => returnsOfSale(s).reduce((sum, r) => sum + r.total, 0)
+const saleReturnsSince = "2026-01-01"
+
 const procurementInvoices = Array.from({ length: 14 }, (_, i) => {
     const date = daysAgo(i * 2)
     const lines = drugsV1.slice(0, 1 + (i % drugsV1.length)).map((d, j) => ({
@@ -945,7 +972,7 @@ function inRange(date, q) {
     return ymd(date) >= from && ymd(date) <= until
 }
 
-function filteredList(all, q, { dateOf, search, filters, summary, header, columns }) {
+function filteredList(all, q, { dateOf, search, filters, summary, header, columns, idOf = (x) => x.number, badges = () => undefined, noun = "faktur", coveredSince }) {
     const inDates = all.filter((x) => inRange(dateOf(x), q))
     const text = (q.get("q") ?? "").toLowerCase()
     const matching = inDates.filter((x) =>
@@ -959,8 +986,8 @@ function filteredList(all, q, { dateOf, search, filters, summary, header, column
         summary: summary(matching),
         table: {
             header,
-            rows: matching.slice((page - 1) * pageSize, page * pageSize).map((x) => ({ id: x.number, columns: columns(x) })),
-            footer: ["Total", `${matching.length} faktur`, ...Array(header.length - 3).fill(""), rupiah(total)],
+            rows: matching.slice((page - 1) * pageSize, page * pageSize).map((x) => ({ id: idOf(x), columns: columns(x), badges: badges(x) })),
+            footer: ["Total", `${matching.length} ${noun}`, ...Array(header.length - 3).fill(""), rupiah(total)],
             align: header.map((_, i) => (i >= header.length - 2 ? "right" : "left")),
         },
         filters: filters.map(([id, label, value, optionLabel]) => ({
@@ -969,6 +996,7 @@ function filteredList(all, q, { dateOf, search, filters, summary, header, column
         pagination: { page, pageSize, total: matching.length },
         lastUpdatedAt: iso(new Date(now.getTime() - 10 * 60 * 1000)),
         stale: false,
+        ...(coveredSince ? { coveredSince } : {}),
     }
 }
 
@@ -988,8 +1016,12 @@ function listSaleInvoices(_m, _b, q) {
         summary: (xs) => {
             const cash = xs.filter((s) => s.payment === "TUNAI")
             const total = xs.reduce((sum, s) => sum + s.total, 0)
+            const returns = saleReturns.filter((r) => inRange(r.returnedAt, q))
+            const returned = returns.reduce((sum, r) => sum + r.total, 0)
             return [
                 countAndTotal(xs, "Total Penjualan"),
+                { label: "Retur", value: rupiah(-returned), sub: `${returns.length} retur` },
+                { label: "Penjualan Bersih", value: rupiah(total - returned), sub: "penjualan − retur" },
                 { label: "Banyak Faktur", value: String(xs.length), sub: `rata-rata ${rupiah(xs.length ? total / xs.length : 0)} / faktur` },
                 countAndTotal(cash, "Tunai"),
                 countAndTotal(xs.filter((s) => s.payment !== "TUNAI"), "Non-tunai"),
@@ -999,6 +1031,12 @@ function listSaleInvoices(_m, _b, q) {
         },
         header: ["Waktu", "No. Faktur", "Shift", "Kasir", "Sales", "Pasien", "Dokter", "Jenis", "Item", "Total"],
         columns: (s) => [shortDateTime(s.soldAt), s.number, s.shiftName, s.cashier, dash(s.salesman), dash(s.patient), dash(s.doctor), s.payment, String(s.lines.length), rupiah(s.total)],
+        badges: (s) => {
+            const returned = returnedTotal(s)
+            if (!returned) return undefined
+            return [returned >= s.total ? { label: "Diretur semua", tone: "danger" } : { label: `Retur ${rupiah(returned)}`, tone: "warning" }]
+        },
+        coveredSince: saleReturnsSince,
     })
 }
 
@@ -1026,8 +1064,83 @@ function getSaleInvoice(m) {
             { label: "Subtotal obat", value: rupiah(sum((l) => l.amount * l.price)) },
             { label: "Tuslah + Embalase", value: rupiah(0) },
             { label: "Diskon", value: rupiah(-sum((l) => l.discount)) },
-            { label: "Total Faktur", value: rupiah(s.total), emphasis: true },
+            { label: "Total Faktur", value: rupiah(s.total), emphasis: !returnsOfSale(s).length },
+            ...(returnsOfSale(s).length ? [
+                { label: "Retur", value: rupiah(-returnedTotal(s)) },
+                { label: "Setelah retur", value: rupiah(s.total - returnedTotal(s)), emphasis: true },
+            ] : []),
         ],
+        ...(returnsOfSale(s).length ? {
+            returns: returnsOfSale(s).map((r) => ({
+                id: r.id,
+                title: `Retur ${shortDateTime(r.returnedAt)}`,
+                meta: [["Waktu Retur", shortDateTime(r.returnedAt)], ["Shift", r.shiftName], ["Kasir", r.cashier], ["Pembayaran Retur", r.payment]].map(([label, value]) => ({ label, value })),
+                items: returnItems(r),
+                totals: returnTotals(r),
+            })),
+            links: returnsOfSale(s).map((r) => ({ label: `Lihat retur ${shortDateTime(r.returnedAt)}`, kind: "sale-return", id: r.id })),
+        } : {}),
+    }
+}
+
+function returnItems(r) {
+    return {
+        header: ["Obat", "Batch", "Tgl. Expired", "Kategori Harga", "Jumlah", "Harga Satuan", "Potongan", "Total"],
+        rows: r.lines.map((l, i) => ({
+            id: `${r.id}-${i + 1}`,
+            columns: [`${l.drug.name} (${l.drug.vmedisCode})`, "B001", "1 Jun 2028", "Harga Jual 1", `${l.amount} ${l.unit}`, rupiah(l.price), rupiah(l.amount === 1 ? 0 : l.discount), rupiah(l.total)],
+        })),
+        align: ["left", "left", "left", "left", "right", "right", "right", "right"],
+    }
+}
+
+function returnTotals(r) {
+    return [
+        { label: "Subtotal", value: rupiah(r.total) },
+        { label: "Diskon", value: rupiah(0) },
+        { label: "Pajak", value: rupiah(0) },
+        { label: "Total Retur", value: rupiah(r.total), emphasis: true },
+    ]
+}
+
+function listSaleReturns(_m, _b, q) {
+    return filteredList(saleReturns, q, {
+        dateOf: (r) => r.returnedAt,
+        search: (r) => [r.number, r.sale.number, r.sale.patient, ...r.lines.flatMap((l) => [l.drug.name, l.drug.vmedisCode])],
+        filters: [
+            ["payment", "Pembayaran Retur", (r) => r.payment],
+            ["shift", "Shift", (r) => r.shift, (code) => code.split("-").slice(1).join(" · ")],
+            ["cashier", "Kasir", (r) => r.cashier],
+        ],
+        summary: (xs) => [
+            { ...countAndTotal(xs, "Total Retur"), sub: `${xs.length} retur` },
+            { ...countAndTotal(xs.filter((r) => r.payment === "TUNAI"), "Dikembalikan Tunai"), sub: `${xs.filter((r) => r.payment === "TUNAI").length} retur` },
+            { ...countAndTotal(xs.filter((r) => r.payment !== "TUNAI"), "Dikembalikan Non-tunai"), sub: `${xs.filter((r) => r.payment !== "TUNAI").length} retur` },
+        ],
+        header: ["Waktu Retur", "No. Faktur", "Tgl. Jual", "Shift", "Kasir", "Pasien", "Pembayaran", "Item", "Total"],
+        columns: (r) => [shortDateTime(r.returnedAt), r.sale.number, shortDate(r.sale.soldAt), r.shiftName, r.cashier, dash(r.sale.patient), r.payment, String(r.lines.length), rupiah(r.total)],
+        idOf: (r) => r.id,
+        noun: "retur",
+        coveredSince: saleReturnsSince,
+    })
+}
+
+function getSaleReturn(m) {
+    const r = saleReturns.find((x) => x.id === decodeURIComponent(m[1]))
+    if (!r) return raw(404, {}, { error: "sale return not found" })
+    return {
+        id: r.id,
+        title: `Retur Penjualan ${r.sale.number}`,
+        date: ymd(r.returnedAt),
+        meta: [
+            ["Waktu Retur", shortDateTime(r.returnedAt)], ["No. Retur", r.number], ["No. Faktur", r.sale.number],
+            ["Tgl. Jual", shortDateTime(r.sale.soldAt)], ["Shift", r.shiftName], ["Kasir", r.cashier],
+            ["Pasien", dash(r.sale.patient)], ["Dokter", dash(r.sale.doctor)], ["No. Resep", "—"],
+            ["Jenis Faktur", r.sale.payment], ["Pembayaran Retur", r.payment],
+        ].map(([label, value]) => ({ label, value })),
+        items: returnItems(r),
+        totals: returnTotals(r),
+        links: [{ label: "Lihat faktur asal", kind: "sale-invoice", id: r.sale.number }],
     }
 }
 
@@ -1398,6 +1511,9 @@ const vmedis = [
     ["GET", /^\/v1\/sales\/dump$/, () => dumpAnswer(dumps.sales)],
     ["POST", /^\/v1\/sales\/dump$/, (_m, _b, q) => startDump(dumps.sales, q)],
     ["DELETE", /^\/v1\/sales\/dump$/, () => stopDump(dumps.sales)],
+    ["GET", /^\/v1\/sales\/returns\/dump$/, () => dumpAnswer(dumps.saleReturns)],
+    ["POST", /^\/v1\/sales\/returns\/dump$/, (_m, _b, q) => startDump(dumps.saleReturns, q)],
+    ["DELETE", /^\/v1\/sales\/returns\/dump$/, () => stopDump(dumps.saleReturns)],
     ["GET", /^\/v1\/procurements\/dump$/, () => dumpAnswer(dumps.procurements)],
     ["POST", /^\/v1\/procurements\/dump$/, (_m, _b, q) => startDump(dumps.procurements, q)],
     ["DELETE", /^\/v1\/procurements\/dump$/, () => stopDump(dumps.procurements)],
@@ -1406,6 +1522,8 @@ const vmedis = [
     ["GET", /^\/v2\/procurements\/drugs\/[^/]+\/last$/, () => table(["Tanggal", "Supplier", "Jumlah"], [[ymd(daysAgo(7)), "PT Sumber Sehat", "5 Box"]])],
     ["GET", /^\/v2\/sales\/invoices$/, listSaleInvoices],
     ["GET", /^\/v2\/sales\/invoices\/(.+)$/, getSaleInvoice],
+    ["GET", /^\/v2\/sales\/returns$/, listSaleReturns],
+    ["GET", /^\/v2\/sales\/returns\/(.+)$/, getSaleReturn],
     ["GET", /^\/v2\/procurements\/invoices$/, listProcurementInvoices],
     ["GET", /^\/v2\/procurements\/invoices\/(.+)$/, getProcurementInvoice],
     ["GET", /^\/v2\/procurements\/suppliers\/recap$/, () => table(["Supplier", "Jumlah faktur", "Total"], [["PT Sumber Sehat", "3", "Rp 1.500.000"]])],
@@ -1486,12 +1604,12 @@ const vmedis = [
 // browser tests.
 // ---------------------------------------------------------------------------
 
-// On-demand dumps (vmedis /v1/{sales,procurements}/dump): a run "takes" 3
+// On-demand dumps (vmedis /v1/{sales,sales/returns,procurements}/dump): a run "takes" 3
 // seconds plus one per further day, and a stop lands a second later. Within
 // a minute of a successful run over the same dates nothing starts, like the
 // proxy; a run over other dates answers 409.
 const newDump = () => ({ run: null, stopAt: null, lastRun: null, lastSyncedAt: new Date(now.getTime() - 9 * 60 * 1000) })
-const dumps = { sales: newDump(), procurements: newDump() }
+const dumps = { sales: newDump(), saleReturns: newDump(), procurements: newDump() }
 const dumpDays = (from, until) => Math.round((Date.parse(until) - Date.parse(from)) / 86_400_000) + 1
 const dumpStatus = (d) => {
     const run = d.run
@@ -1542,13 +1660,17 @@ function stopDump(d) {
 
 const ED_RATE = 0.1
 const monthOf = (d) => jakartaDate(d).slice(0, 7)
+// n days ago, or n minutes ago when that is last month (a month's first
+// days), so the recent lines, and the records made from them, stay in the
+// month /ed-sales opens on.
+const recentAgo = (n) => (monthOf(daysAgo(n)) === monthOf(now) ? daysAgo(n) : new Date(now.getTime() - n * 60 * 1000))
 const nextMonth = (month) => {
     const [y, m] = month.split("-").map(Number)
     return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`
 }
-// Months whose salary is snapshotted, per employee: Budi's current month and
-// Citra's January 2025.
-const edLockedMonths = new Map([[2, [currentMonth]], [3, ["2025-01"]], [1, ["2024-12"]]])
+// Months whose salary is snapshotted, per employee: the month of Budi's
+// recent sale and Citra's January 2025.
+const edLockedMonths = new Map([[2, [monthOf(recentAgo(2))]], [3, ["2025-01"]], [1, ["2024-12"]]])
 const edSalaryMonth = (employeeID, saleMonth) => {
     let month = saleMonth
     while ((edLockedMonths.get(employeeID) ?? []).includes(month)) month = nextMonth(month)
@@ -1561,13 +1683,13 @@ const edLine = (invoiceNumber, idInSale, soldAt, drugName, amount, unitPrice, di
     batch: `B-${idInSale}${invoiceNumber.slice(-2)}`, amount, unit: "Strip", unitPrice, discount, salesman, cashier,
 })
 const edSaleLines = [
-    edLine("INV/STUB/0001", 1, daysAgo(1), "Obat Contoh A 500 mg", 2, 20000, 10000, "Andi Sales", "kasir.andi"),
-    edLine("INV/STUB/0002", 1, daysAgo(2), "Obat Contoh B Sirup", 1, 35000, 7000, "", "kasir.budi"),
-    edLine("INV/STUB/0003", 2, daysAgo(3), "Obat Contoh C Salep", 3, 15000, 9000, "Sales Lama", "kasir.andi"),
-    edLine("INV/STUB/0004", 1, daysAgo(4), "Obat Contoh D Tetes", 1, 50000, 25000, "Andi Sales", "kasir.andi"),
-    edLine("INV/STUB/0006", 3, daysAgo(5), "Obat Contoh J Puyer", 1, 12000, 2000, "", "kasir.lama"),
+    edLine("INV/STUB/0001", 1, recentAgo(1), "Obat Contoh A 500 mg", 2, 20000, 10000, "Andi Sales", "kasir.andi"),
+    edLine("INV/STUB/0002", 1, recentAgo(2), "Obat Contoh B Sirup", 1, 35000, 7000, "", "kasir.budi"),
+    edLine("INV/STUB/0003", 2, recentAgo(3), "Obat Contoh C Salep", 3, 15000, 9000, "Sales Lama", "kasir.andi"),
+    edLine("INV/STUB/0004", 1, recentAgo(4), "Obat Contoh D Tetes", 1, 50000, 25000, "Andi Sales", "kasir.andi"),
+    edLine("INV/STUB/0006", 3, recentAgo(5), "Obat Contoh J Puyer", 1, 12000, 2000, "", "kasir.lama"),
     // Sold at full price: only with discounted=false.
-    edLine("INV/STUB/0007", 1, daysAgo(2), "Obat Contoh K Kaplet", 2, 8000, 0, "Andi Sales", "kasir.andi"),
+    edLine("INV/STUB/0007", 1, recentAgo(2), "Obat Contoh K Kaplet", 2, 8000, 0, "Andi Sales", "kasir.andi"),
     edLine("INV/STUB/0005", 1, daysAgo(12), "Obat Contoh E Kapsul", 4, 10000, 8000, "Andi Sales", "kasir.andi"),
     edLine("INV/2501/0101", 1, new Date("2025-01-10T03:00:00Z"), "Obat Contoh F Tablet", 2, 15000, 6000, "Andi Sales", "kasir.andi"),
     edLine("INV/2412/0201", 1, new Date("2024-12-20T03:00:00Z"), "Obat Contoh G Krim", 1, 40000, 20000, "Andi Sales", "kasir.andi"),

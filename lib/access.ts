@@ -30,6 +30,7 @@ export const pageRules: PageRule[] = [
     // Invoice lists show patient names and every purchase: ADMIN only, more
     // specific than the ADMIN_STAFF trees they sit in.
     { pattern: "/sales/invoices/**", roles: ADMIN },
+    { pattern: "/sales/returns/**", roles: ADMIN },
 
     { pattern: "/procurements/**", roles: ADMIN_STAFF },
     { pattern: "/procurements/invoices/**", roles: ADMIN },
@@ -143,6 +144,24 @@ export const apiRules: ApiRule[] = [
         target: "/v2/sales/drugs",
         read: ADMIN_STAFF,
         write: ADMIN_STAFF,
+    },
+    {
+        // Dump the sale returns of Retur Penjualan's dates from Vmedis now
+        // (POST), poll its status (GET) and stop it (DELETE). More specific
+        // than /api/sales/returns, so it wins.
+        source: "/api/sales/returns/dump",
+        backend: "vmedis",
+        target: "/v1/sales/returns/dump",
+        read: ADMIN,
+        write: ADMIN,
+    },
+    {
+        // Retur Penjualan: list and detail (/api/sales/returns/{id}).
+        source: "/api/sales/returns",
+        backend: "vmedis",
+        target: "/v2/sales/returns",
+        read: ADMIN,
+        write: ADMIN,
     },
     {
         // Daftar Penjualan: list and detail (/api/sales/invoices/{number}).
