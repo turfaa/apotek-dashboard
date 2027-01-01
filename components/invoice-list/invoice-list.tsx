@@ -6,6 +6,7 @@ import {
     parseAsInteger,
     parseAsNativeArrayOf,
     parseAsString,
+    parseAsStringLiteral,
     useQueryStates,
 } from "nuqs"
 import useSWR from "swr"
@@ -39,6 +40,11 @@ const pageSizes = [25, 50, 100, 200]
 const defaultPageSize = 50
 const searchDebounceMs = 300
 
+// The `sort` query parameter; without it the newest come first.
+const totalSorts = ["total_desc", "total_asc"] as const
+type TotalSort = (typeof totalSorts)[number]
+const newestFirst = "newest"
+
 // The column holding the invoice number, rendered as the row's link.
 const invoiceNumberColumn = 1
 
@@ -60,6 +66,8 @@ export interface InvoiceListProps {
     noun?: string
     /** Title a record's dialog with its own title rather than its id. */
     titleFromRecord?: boolean
+    /** Lets the list be sorted by total. Its endpoint must support `sort`. */
+    sortByTotal?: boolean
 }
 
 export function InvoiceList({
@@ -71,6 +79,7 @@ export function InvoiceList({
     dump,
     noun = "faktur",
     titleFromRecord,
+    sortByTotal = false,
 }: InvoiceListProps): React.ReactElement {
     const searchParams = useSearchParams()
     // Captured once per mount, like the date range picker's own default.
@@ -83,6 +92,7 @@ export function InvoiceList({
         page: parseAsInteger.withDefault(1),
         pageSize: parseAsInteger.withDefault(defaultPageSize),
         invoice: parseAsString,
+        sort: parseAsStringLiteral(totalSorts),
         ...Object.fromEntries(
             filterIds.map((id) => [
                 id,
@@ -99,6 +109,7 @@ export function InvoiceList({
     // The query shared by every page of the list.
     const baseQuery = new URLSearchParams({ from, until })
     if (state.q) baseQuery.set("q", state.q)
+    if (sortByTotal && state.sort) baseQuery.set("sort", state.sort)
     for (const id of filterIds) {
         for (const value of selected(id)) baseQuery.append(id, value)
     }
@@ -151,6 +162,14 @@ export function InvoiceList({
 
     const setFilter = (id: string, values: string[]) =>
         setState({ [id]: values.length > 0 ? values : null, page: null })
+
+    const setSort = (sort: TotalSort | null) => setState({ sort, page: null })
+    // Largest first, then smallest first, then back to newest first.
+    const nextSort = {
+        newest: "total_desc",
+        total_desc: "total_asc",
+        total_asc: null,
+    } as const
 
     const activeFilters = filterIds.some((id) => selected(id).length > 0)
     const resetFilters = () => {
@@ -254,6 +273,31 @@ export function InvoiceList({
                             onChange={(values) => setFilter(filter.id, values)}
                         />
                     ))}
+                    {/* Wide screens sort from the table's Total header. */}
+                    {sortByTotal && isPhone && (
+                        <Select
+                            value={state.sort ?? newestFirst}
+                            onValueChange={(value) =>
+                                setSort(
+                                    value === newestFirst
+                                        ? null
+                                        : (value as TotalSort),
+                                )
+                            }
+                        >
+                            <SelectTrigger
+                                aria-label="Urutkan"
+                                className="w-auto gap-2 bg-background"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value={newestFirst}>Terbaru</SelectItem>
+                                <SelectItem value="total_desc">Total terbesar</SelectItem>
+                                <SelectItem value="total_asc">Total terkecil</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    )}
                     <Button
                         variant="ghost"
                         onClick={resetFilters}
@@ -312,6 +356,24 @@ export function InvoiceList({
                             onRowClick={(id) => setState({ invoice: id })}
                             linkColumn={invoiceNumberColumn}
                             empty={emptyState}
+                            sort={
+                                sortByTotal
+                                    ? {
+                                        column:
+                                              (data.table.header ?? []).length - 1,
+                                        direction:
+                                              state.sort === "total_desc"
+                                                  ? "desc"
+                                                  : state.sort === "total_asc"
+                                                      ? "asc"
+                                                      : undefined,
+                                        onToggle: () =>
+                                            setSort(
+                                                nextSort[state.sort ?? newestFirst],
+                                            ),
+                                    }
+                                    : undefined
+                            }
                         />
                     </div>
                 )}

@@ -1,4 +1,5 @@
 import React, { use } from "react"
+import { CaretDownIcon, CaretSortIcon, CaretUpIcon } from "@radix-ui/react-icons"
 import {
     Table as TableComp,
     TableBody,
@@ -34,6 +35,15 @@ export interface TableProps {
     cardTitleColumn?: number
     cardValueColumn?: number
     className?: string
+    /** Makes one column's header a button that sorts the rows. */
+    sort?: ColumnSort
+}
+
+export interface ColumnSort {
+    column: number
+    /** How the rows are sorted by the column now; absent when they aren't. */
+    direction?: "asc" | "desc"
+    onToggle: () => void
 }
 
 export type RowAction = (id: string) => React.ReactElement
@@ -209,12 +219,41 @@ function Cards({
     )
 }
 
+const ariaSort = { asc: "ascending", desc: "descending" } as const
+
+function SortButton({
+    sort,
+    children,
+}: {
+    sort: ColumnSort
+    children: React.ReactNode
+}): React.ReactElement {
+    const Icon =
+        sort.direction === "asc"
+            ? CaretUpIcon
+            : sort.direction === "desc"
+                ? CaretDownIcon
+                : CaretSortIcon
+
+    return (
+        <button
+            type="button"
+            className="inline-flex items-center gap-1 hover:text-foreground"
+            onClick={sort.onToggle}
+        >
+            {children}
+            <Icon aria-hidden="true" className="h-4 w-4 print:hidden" />
+        </button>
+    )
+}
+
 function WideTable({
     table,
     rowActions,
     onRowClick,
     linkColumn,
     empty,
+    sort,
 }: TableProps): React.ReactElement {
     const tableHeader = table.header ?? []
     const tableFooter = table.footer ?? []
@@ -230,8 +269,19 @@ function WideTable({
                             <TableHead
                                 key={header}
                                 className={alignClass(align[index])}
+                                aria-sort={
+                                    sort?.column === index
+                                        ? sort.direction
+                                            ? ariaSort[sort.direction]
+                                            : "none"
+                                        : undefined
+                                }
                             >
-                                {header}
+                                {sort?.column === index ? (
+                                    <SortButton sort={sort}>{header}</SortButton>
+                                ) : (
+                                    header
+                                )}
                             </TableHead>
                         ))}
                     </TableRow>

@@ -10,6 +10,7 @@ export function SaleInvoicesClient(): React.ReactElement {
             filterIds={["payment", "shift", "cashier", "salesman"]}
             searchPlaceholder="Cari no. faktur, pasien, dokter, atau obat…"
             dump="sales"
+            sortByTotal
             listName="daftar penjualan"
             detailLinks={(record) => [
                 {

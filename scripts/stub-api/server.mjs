@@ -1039,12 +1039,16 @@ function inRange(date, q) {
     return ymd(date) >= from && ymd(date) <= until
 }
 
-function filteredList(all, q, { dateOf, search, filters, summary, header, columns, idOf = (x) => x.number, badges = () => undefined, noun = "faktur", coveredSince }) {
+function filteredList(all, q, { dateOf, search, filters, summary, header, columns, idOf = (x) => x.number, badges = () => undefined, noun = "faktur", coveredSince, sortable = false }) {
     const inDates = all.filter((x) => inRange(dateOf(x), q))
     const text = (q.get("q") ?? "").toLowerCase()
     const matching = inDates.filter((x) =>
         (!text || search(x).some((s) => s.toLowerCase().includes(text))) &&
         filters.every(([id, , value]) => q.getAll(id).length === 0 || q.getAll(id).includes(value(x))))
+    // Array.sort is stable, so equal totals stay newest first.
+    const sort = sortable ? q.get("sort") : null
+    if (sort === "total_asc") matching.sort((x, y) => x.total - y.total)
+    if (sort === "total_desc") matching.sort((x, y) => y.total - x.total)
     const page = Number(q.get("page") ?? 1)
     const pageSize = Number(q.get("pageSize") ?? 50)
     const total = matching.reduce((sum, x) => sum + x.total, 0)
@@ -1104,6 +1108,7 @@ function listSaleInvoices(_m, _b, q) {
             return [returned >= s.total ? { label: "Diretur semua", tone: "danger" } : { label: `Retur ${rupiah(returned)}`, tone: "warning" }]
         },
         coveredSince: saleReturnsSince,
+        sortable: true,
     })
 }
 
