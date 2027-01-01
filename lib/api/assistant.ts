@@ -25,6 +25,9 @@ export interface ConnectRequest {
     // The assistant asked for salary, journal and bank data (apotek.payroll),
     // so the page may offer it. apotek-mcp refuses it otherwise.
     payrollOffered: boolean
+    // The assistant asked for Riset Vmedis (apotek.explore), so the page may
+    // offer it. apotek-mcp refuses it otherwise.
+    explorerOffered: boolean
     account: { email: string; name: string }
     createdAt: string
     expiresAt: string
@@ -148,6 +151,12 @@ export function includesPayroll(scopes: string): boolean {
     return scopes.split(" ").includes("apotek.payroll")
 }
 
+// Whether a connection includes Riset Vmedis: looking up Vmedis' pages and
+// calling its endpoints, with real data of any kind.
+export function includesExplorer(scopes: string): boolean {
+    return scopes.split(" ").includes("apotek.explore")
+}
+
 // Actions an assistant asked for that wait for the admin's approval.
 export type ApprovalStatus =
     | "pending"
@@ -174,6 +183,9 @@ export interface Approval {
     decidedBy?: string
     finishedAt: string | null
     outcome?: string
+    // A page to check the outcome on, e.g. the Vmedis page of a Riset Vmedis
+    // call. Set by apotek-mcp; shown only if it is an https address.
+    outcomeLink?: string
 }
 
 // What the admin approves, fetched by apotek-mcp itself, never written by
@@ -268,6 +280,26 @@ export const toolLabels: Record<string, string> = {
     create_salary_transfer_file: "File transfer gaji",
     post_salary_journal: "Posting jurnal gaji",
     delete_record: "Hapus data",
+    explore_vmedis: "Riset Vmedis: cari halaman",
+    call_vmedis: "Riset Vmedis: panggil endpoint baca",
+    request_vmedis_call: "Panggilan Vmedis",
+}
+
+// Where to check an action whose outcome is unknown ("perlu dicek"): Vmedis
+// for a Riset Vmedis call, the dashboard otherwise.
+export function checkPlace(tool: string): string {
+    return tool === "request_vmedis_call" ? "Vmedis" : "dasbor"
+}
+
+// An outcome link, if it is safe to show: https only.
+export function safeOutcomeLink(link: string | undefined): string | null {
+    if (!link) return null
+    try {
+        const u = new URL(link)
+        return u.protocol === "https:" ? u.toString() : null
+    } catch {
+        return null
+    }
 }
 
 export function toolLabel(tool: string): string {

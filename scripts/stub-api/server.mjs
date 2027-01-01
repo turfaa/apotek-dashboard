@@ -2085,15 +2085,16 @@ const connectRequest = (id) => ({
     redirectUri: "http://localhost:53682/callback",
     redirectHost: "localhost:53682",
     localRedirect: true,
-    requestedScopes: ["apotek.read", "apotek.write", "apotek.payroll", "offline_access"],
+    requestedScopes: ["apotek.read", "apotek.write", "apotek.payroll", "apotek.explore", "offline_access"],
     payrollOffered: true,
+    explorerOffered: true,
     account: { email: "admin@example.com", name: "Admin" },
     createdAt: iso(new Date(now.getTime() - 30 * 1000)),
     expiresAt: iso(new Date(now.getTime() + 10 * 60 * 1000)),
 })
 
 const connections = [
-    { id: "c1", clientId: "https://claude.ai/oauth/claude-code-client-metadata", clientName: "Claude Code", adminEmail: "admin@example.com", adminName: "Admin", scopes: "apotek.read apotek.write apotek.payroll offline_access", createdAt: iso(daysAgo(3)), lastUsedAt: iso(daysAgo(0)), endedAt: null, endReason: "" },
+    { id: "c1", clientId: "https://claude.ai/oauth/claude-code-client-metadata", clientName: "Claude Code", adminEmail: "admin@example.com", adminName: "Admin", scopes: "apotek.read apotek.write apotek.payroll apotek.explore offline_access", createdAt: iso(daysAgo(3)), lastUsedAt: iso(daysAgo(0)), endedAt: null, endReason: "" },
     { id: "c2", clientId: "https://chatgpt.com/oauth/client.json", clientName: "ChatGPT", adminEmail: "admin@example.com", adminName: "Admin", scopes: "apotek.read offline_access", createdAt: iso(daysAgo(10)), lastUsedAt: null, endedAt: iso(daysAgo(1)), endReason: "disconnected" },
 ]
 
@@ -2112,6 +2113,11 @@ const approvals = [
     approvalBase("approval-other", "delete_record", { adminEmail: "admin2@example.com", adminName: "Admin Dua" }),
     approvalBase("approval-changed", "set_bank_account"),
     approvalBase("approval-done", "post_salary_journal", { status: "succeeded", decidedAt: iso(daysAgo(1)), decidedBy: "admin@example.com", finishedAt: iso(daysAgo(1)), outcome: "Jurnal gaji diposting." }),
+    // Riset Vmedis: a pending call, and one Vmedis didn't confirm ("perlu dicek").
+    approvalBase("approval-vmedis", "request_vmedis_call"),
+    approvalBase("approval-vmedis-unknown", "request_vmedis_call", { status: "unknown", decidedAt: iso(daysAgo(1)), decidedBy: "admin@example.com", finishedAt: iso(daysAgo(1)),
+        outcome: "The pharmacy's inventory service (vmedis-proxy-api) didn't confirm the change, so it may or may not have been made. Check in Vmedis before trying again.",
+        outcomeLink: "https://vmedis.example/jurnal-v2" }),
 ]
 const approvalDetails = {
     "approval-file": {
@@ -2128,6 +2134,20 @@ const approvalDetails = {
         fields: [{ label: "Nomor", value: "SP-0011" }, { label: "Supplier", value: "PBF Contoh" }, { label: "Alasan", value: "Salah supplier", fromAssistant: true }],
     },
     "approval-other": { title: "Hapus catatan kerja", approveLabel: "Setujui penghapusan", fields: [{ label: "Catatan", value: "#1, 1 Des 2026" }] },
+    "approval-vmedis": {
+        title: "Panggilan Vmedis: jurnal/delete", approveLabel: "Setujui dan jalankan di Vmedis",
+        fields: [
+            { label: "Endpoint", value: "jurnal/delete" },
+            { label: "Kelas", value: "Perlu persetujuan — rule 3: reviewed", flag: true },
+            { label: "Halaman Vmedis", value: "/jurnal-v2" },
+            { label: "Pengguna Vmedis", value: "Akun Vmedis server (vmedis_v2.uid)" },
+            { label: "Parameter jrlid", value: "7", fromAssistant: true },
+        ],
+        warnings: [
+            "Panggilan ini berjalan langsung di Vmedis, POS yang sedang dipakai, sekali, dengan parameter persis seperti di atas. Tidak bisa dibatalkan dari sini.",
+            "PERHATIAN: dari namanya, panggilan ini menghapus atau membatalkan data di Vmedis. Data yang terhapus mungkin tidak bisa dikembalikan. Pastikan ini memang yang diinginkan.",
+        ],
+    },
     "approval-changed": { title: "Ubah rekening bank", approveLabel: "Setujui perubahan", fields: [{ label: "Supplier", value: "PBF Contoh" }, { label: "Rekening baru", value: "Bank Contoh ••••0001", flag: true }] },
 }
 function showApproval(m, _b, _q, headers) {
@@ -2144,7 +2164,8 @@ function decideApproval(m, _b, _q, headers) {
     if (a.status !== "pending") return raw(409, {}, { error: "not_pending", message: "This approval was already decided." })
     const approve = m[2] === "approve"
     const done = { ...a, status: approve ? (a.id === "approval-changed" ? "failed" : "succeeded") : "rejected", decidedAt: iso(new Date()), decidedBy: a.adminEmail, finishedAt: iso(new Date()),
-        outcome: approve ? (a.id === "approval-changed" ? "The details changed after the assistant asked, so nothing was done." : "Selesai.") : "" }
+        outcome: approve ? (a.id === "approval-changed" ? "The details changed after the assistant asked, so nothing was done." : "Selesai.") : "",
+        outcomeLink: approve && a.tool === "request_vmedis_call" ? "https://vmedis.example/jurnal-v2" : undefined }
     const file = approve && a.id === "approval-file"
         ? { name: "pembayaran-utang.txt", contentType: "text/plain", content: Buffer.from("contoh isi file\n").toString("base64") }
         : undefined

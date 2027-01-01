@@ -37,6 +37,8 @@ export function ConnectForm({ request }: { request: ConnectRequest }): React.Rea
         : choices.filter((c) => c.value === "read")
     // Off by default (FR-23), and offered only if the assistant asked for it.
     const [payroll, setPayroll] = useState(false)
+    // Off by default too, and offered only if the assistant asked for it.
+    const [explorer, setExplorer] = useState(false)
     const [busy, setBusy] = useState<"approve" | "refuse" | null>(null)
     const [error, setError] = useState<string | null>(null)
 
@@ -49,7 +51,12 @@ export function ConnectForm({ request }: { request: ConnectRequest }): React.Rea
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(
                     decision === "approve"
-                        ? { decision, access, payroll: request.payrollOffered && payroll }
+                        ? {
+                            decision,
+                            access,
+                            payroll: request.payrollOffered && payroll,
+                            explorer: request.explorerOffered && explorer,
+                        }
                         : { decision },
                 ),
             })
@@ -167,6 +174,40 @@ export function ConnectForm({ request }: { request: ConnectRequest }): React.Rea
                             </span>
                         </span>
                     </label>
+                )}
+
+                {request.explorerOffered && (
+                    <div className="flex flex-col gap-2">
+                        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border p-3 has-[:checked]:border-primary">
+                            <input
+                                type="checkbox"
+                                name="explorer"
+                                checked={explorer}
+                                onChange={(e) => setExplorer(e.target.checked)}
+                                className="mt-1"
+                            />
+                            <span className="flex flex-col">
+                                <span className="text-sm font-medium">Sertakan Riset Vmedis</span>
+                                <span className="text-sm text-muted-foreground">
+                                    Asisten dapat mencari halaman Vmedis dan memanggil endpoint-nya
+                                    secara langsung, misalnya untuk menulis PRD. Panggilan yang
+                                    mengubah data tetap harus Anda setujui satu per satu.
+                                </span>
+                            </span>
+                        </label>
+                        {explorer && (
+                            <Alert variant="destructive">
+                                <TriangleAlert className="h-4 w-4" />
+                                <AlertTitle>Data apa pun di Vmedis dapat terbaca</AlertTitle>
+                                <AlertDescription>
+                                    Jawaban Vmedis tidak disaring: bisa berisi nama pasien, gaji,
+                                    jurnal keuangan, dan nomor rekening bank. Semuanya dikirim ke
+                                    penyedia AI. Centang hanya jika Anda memang sedang meneliti
+                                    Vmedis, dan putuskan koneksi setelah selesai.
+                                </AlertDescription>
+                            </Alert>
+                        )}
+                    </div>
                 )}
 
                 <p className="text-sm text-muted-foreground">

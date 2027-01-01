@@ -2,13 +2,16 @@ import { defineConfig } from "@playwright/test"
 
 // Browser tests against the stub API (scripts/stub-api), with a minted
 // session per role (e2e/sessions.ts). Build first: npm run build, with
-// VMEDIS_PROXY_URL and HRIS_PROXY_URL pointing at the stub.
+// VMEDIS_PROXY_URL, HRIS_PROXY_URL and MCP_INTERNAL_URL pointing at the stub.
 const PORT = 3100
 export const AUTH_SECRET = "e2e-secret-e2e-secret-e2e-secret-e2e"
 
 const backends = {
     VMEDIS_PROXY_URL: "http://127.0.0.1:4010/vmedis/api",
     HRIS_PROXY_URL: "http://127.0.0.1:4010/hris/api",
+    // apotek-mcp's internal API, for the Asisten AI pages.
+    MCP_INTERNAL_URL: "http://127.0.0.1:4010/mcp",
+    MCP_INTERNAL_SECRET: "stub",
 }
 
 export default defineConfig({

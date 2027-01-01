@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { accessLabel, includesPayroll, type Connection } from "@/lib/api/assistant"
+import { accessLabel, includesExplorer, includesPayroll, type Connection } from "@/lib/api/assistant"
 import { Unplug } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
@@ -62,6 +62,11 @@ export function ConnectionsTable({ connections }: { connections: Connection[] })
                                         <span className="text-xs text-muted-foreground">
                                             Termasuk gaji, jurnal, dan rekening bank
                                         </span>
+                                    )}
+                                    {includesExplorer(c.scopes) && (
+                                        <Badge variant="outline" className="mt-1 w-fit">
+                                            Riset Vmedis
+                                        </Badge>
                                     )}
                                 </div>
                             </TableCell>

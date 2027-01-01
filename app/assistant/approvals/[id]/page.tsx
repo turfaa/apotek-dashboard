@@ -2,7 +2,14 @@ import { Metadata } from "next"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import { Role } from "@/lib/api/auth"
-import { approvalStatusLabels, getApproval, isApprovalId, toolLabel } from "@/lib/api/assistant"
+import {
+    approvalStatusLabels,
+    checkPlace,
+    getApproval,
+    isApprovalId,
+    safeOutcomeLink,
+    toolLabel,
+} from "@/lib/api/assistant"
 import { auth } from "@/lib/auth"
 import { SignInButton, SignOutButton } from "../../connect/session-buttons"
 import { ApprovalDetailsView } from "./approval-details"
@@ -95,7 +102,9 @@ export default async function ApprovalPage({ params }: { params: Params }): Prom
                     )}
                     {a.detailsError && <Notice tone="error">Rincian tidak dapat dimuat: {a.detailsError}</Notice>}
                     {a.details && <ApprovalDetailsView details={a.details} />}
-                    {a.status !== "pending" && <Finished outcome={a.outcome} status={a.status} />}
+                    {a.status !== "pending" && (
+                        <Finished outcome={a.outcome} status={a.status} tool={a.tool} link={a.outcomeLink} />
+                    )}
                     {/* Always rendered, so a file saved on approval stays offered after the refresh. */}
                     <DecideForm
                         id={a.id}
@@ -109,19 +118,36 @@ export default async function ApprovalPage({ params }: { params: Params }): Prom
     )
 }
 
-function Finished({ status, outcome }: { status: string; outcome?: string }): React.ReactElement {
+function Finished({
+    status,
+    outcome,
+    tool,
+    link,
+}: {
+    status: string
+    outcome?: string
+    tool: string
+    link?: string
+}): React.ReactElement {
+    const place = checkPlace(tool)
+    const href = safeOutcomeLink(link)
     const text: Record<string, string> = {
         succeeded: "Sudah dijalankan.",
         rejected: "Ditolak. Tidak ada yang diubah.",
         expired: "Kedaluwarsa. Tidak ada yang diubah.",
         failed: "Gagal. Tidak ada yang diubah.",
-        unknown: "Hasilnya tidak pasti: periksa di dasbor sebelum mencoba lagi.",
+        unknown: `Hasilnya tidak pasti: periksa di ${place} sebelum mencoba lagi.`,
         approved: "Sedang dijalankan.",
     }
     return (
         <Notice tone={status === "succeeded" ? "info" : status === "unknown" || status === "failed" ? "error" : "info"}>
             {text[status] ?? status}
             {outcome && <span className="block text-muted-foreground">{outcome}</span>}
+            {href && (
+                <a href={href} target="_blank" rel="noopener noreferrer" className="mt-1 block font-medium underline">
+                    Periksa di {place === "Vmedis" ? "Vmedis" : "halaman terkait"}
+                </a>
+            )}
         </Notice>
     )
 }
