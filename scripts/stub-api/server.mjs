@@ -282,10 +282,13 @@ const salaryComponents = [
 ]
 
 function salary(employeeID, month) {
-    // January 2025 has a Penjualan Barang ED bonus, for the browser tests.
+    // January 2025 has a Penjualan Barang ED bonus, and November 2024 converted
+    // leave, for the browser tests.
     const components = month === "2025-01"
         ? [...salaryComponents.slice(0, 2), { description: "Bonus penjualan ED", multiplier: "0.1", amount: "300000", total: "30000" }, ...salaryComponents.slice(2)]
-        : salaryComponents
+        : month === "2024-11"
+            ? [...salaryComponents.slice(0, 2), { description: "Cuti diuangkan", multiplier: "4", amount: "75000", total: "300000" }, ...salaryComponents.slice(2)]
+            : salaryComponents
     return {
         components,
         totalWithoutDebt: "4500000",
@@ -1892,7 +1895,82 @@ function changeEDSaleRecipientRoute(m, body, _q, headers) {
     return edView(record)
 }
 
+// Uangkan Cuti (apotek-hris /v1/salary/leave-conversions), kept in memory.
+// Every month starts from the same balances, so browser tests can each use
+// their own month: Andi has 10 days and Budi 6, one of them credited after
+// the month; Citra only has that one. In November 2024 Budi's salary is
+// snapshotted, with 2 days converted, and Citra has converted 4 days.
+const leaveType = attendanceTypes.find((t) => t.hasQuota)
+const leaveMonths = new Map()
+function leaveMonth(month) {
+    if (!leaveMonths.has(month)) {
+        const conversion = (id, employeeID, days, snapshotID) => ({
+            id, employeeID, attendanceTypeID: leaveType.id, days, snapshotID, createdByName: "Admin", createdAt: iso(daysAgo(1)),
+        })
+        const seeded = month === "2024-11"
+        leaveMonths.set(month, {
+            remaining: new Map([[1, 10], [2, 6], [3, 1]]),
+            snapshots: new Map(seeded ? [[2, 2]] : salarySnapshots.filter((s) => s.month === month).map((s) => [s.employeeID, s.id])),
+            conversions: seeded ? [conversion(2, 3, 4, null), conversion(1, 2, 2, 2)] : [],
+        })
+    }
+    return leaveMonths.get(month)
+}
+let nextLeaveConversionID = 100
+const leaveRefusal = (status, error, message, employeeID) => raw(status, {}, { error, message, employeeID })
+
+function listLeaveConversions(_m, _b, params) {
+    const month = params.get("month") ?? ""
+    if (!/^\d{4}-\d{2}$/.test(month) || month > currentMonth) return leaveRefusal(400, "invalid_request", "invalid month")
+    const { remaining, snapshots, conversions } = leaveMonth(month)
+    return {
+        month,
+        candidates: employees.filter((e) => e.isActive).map((e) => ({
+            employeeID: e.id,
+            attendanceType: { id: leaveType.id, name: leaveType.name },
+            remainingDays: remaining.get(e.id) ?? 0,
+            creditedAfterMonth: 1,
+            convertibleDays: Math.max((remaining.get(e.id) ?? 0) - 1, 0),
+            shiftFee: e.shiftFee,
+            snapshotID: snapshots.get(e.id) ?? null,
+        })),
+        conversions,
+    }
+}
+
+// Like apotek-hris: every item is checked first, then all are saved.
+function createLeaveConversions(_m, body, _p, headers) {
+    const state = leaveMonth(body.month)
+    for (const { employeeID, days } of body.items) {
+        if (state.snapshots.has(employeeID)) return leaveRefusal(409, "snapshot_exists", "sudah di-snapshot", employeeID)
+        if (state.conversions.some((c) => c.employeeID === employeeID)) return leaveRefusal(409, "already_converted", "sudah diuangkan", employeeID)
+        if (days > state.remaining.get(employeeID) - 1) return leaveRefusal(409, "balance_changed", "sisa cuti tidak cukup", employeeID)
+    }
+    const created = body.items.map(({ employeeID, attendanceTypeID, days }) => {
+        state.remaining.set(employeeID, state.remaining.get(employeeID) - days)
+        return { id: nextLeaveConversionID++, employeeID, attendanceTypeID, days, snapshotID: null, createdByName: edActorOf(headers).name, createdAt: iso(new Date()) }
+    })
+    state.conversions.unshift(...created)
+    return raw(201, {}, { conversions: created })
+}
+
+function deleteLeaveConversion(m) {
+    for (const state of leaveMonths.values()) {
+        const i = state.conversions.findIndex((c) => c.id === Number(m[1]))
+        if (i < 0) continue
+        const [{ employeeID, days, snapshotID }] = state.conversions.slice(i)
+        if (snapshotID !== null) return leaveRefusal(409, "snapshot_exists", "sudah di-snapshot", employeeID)
+        state.conversions.splice(i, 1)
+        state.remaining.set(employeeID, state.remaining.get(employeeID) + days)
+        return raw(204, {}, undefined)
+    }
+    return leaveRefusal(404, "not_found", "penguangan cuti tidak ditemukan")
+}
+
 const hris = [
+    ["GET", /^\/v1\/salary\/leave-conversions$/, listLeaveConversions],
+    ["POST", /^\/v1\/salary\/leave-conversions$/, createLeaveConversions],
+    ["DELETE", /^\/v1\/salary\/leave-conversions\/(\d+)$/, deleteLeaveConversion],
     ["GET", /^\/v1\/ed-sales$/, listEDSales],
     ["POST", /^\/v1\/ed-sales$/, createEDSales],
     ["GET", /^\/v1\/ed-sales\/candidates$/, edCandidates],
@@ -1918,6 +1996,9 @@ const hris = [
     }))],
     ["GET", /^\/v1\/attendances\/quotas\/audit-logs$/, () => [
         { id: 1, employeeID: 1, attendanceType: attendanceTypes[1], previousQuota: 12, newQuota: 11, reason: "attendance_deduction", createdAt: iso(daysAgo(2)) },
+        { id: 2, employeeID: 1, attendanceType: attendanceTypes[1], previousQuota: 11, newQuota: 12, reason: "monthly_accrual", createdAt: iso(daysAgo(2)) },
+        { id: 3, employeeID: 1, attendanceType: attendanceTypes[1], previousQuota: 12, newQuota: 8, reason: "leave_conversion", createdAt: iso(daysAgo(1)) },
+        { id: 4, employeeID: 1, attendanceType: attendanceTypes[1], previousQuota: 8, newQuota: 12, reason: "leave_conversion_reversal", createdAt: iso(daysAgo(1)) },
     ]],
     ["GET", /^\/v1\/salary\/snapshots$/, () => salarySnapshots.map(withJournalStatus)],
     ["GET", /^\/v1\/salary\/snapshots\/(\d+)\/journal$/, getSnapshotJournal],

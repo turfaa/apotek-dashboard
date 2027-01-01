@@ -259,6 +259,7 @@ export function SalaryPageClient({
                             employeeName={selectedEmployee.name}
                             monthDisplay={monthDisplay}
                             edSalesHref={`/ed-sales?month=${searchParams.month}&employeeID=${selectedEmployee.id}`}
+                            leaveConversionsHref={`/salary/leave-conversions?month=${searchParams.month}`}
                         />
                     ) : (
                         <Card>

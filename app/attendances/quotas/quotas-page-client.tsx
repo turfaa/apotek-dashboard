@@ -5,6 +5,7 @@ import {
     AttendanceTypeQuotaPage,
     EmployeeAttendanceQuota,
     QuotaAuditLog,
+    QuotaAuditLogReason,
     setEmployeeAttendanceQuota,
 } from "@/lib/api/attendance"
 import { Employee } from "@/lib/api/employee"
@@ -44,10 +45,13 @@ interface QuotasPageClientProps {
     auditLogsPromise: Promise<QuotaAuditLog[]>
 }
 
-const reasonLabels: Record<string, string> = {
+const reasonLabels: Record<QuotaAuditLogReason, string> = {
     manual_set: "Set Manual",
     attendance_deduction: "Potongan Kehadiran",
     attendance_restoration: "Pemulihan Kehadiran",
+    leave_conversion: "Cuti Diuangkan",
+    leave_conversion_reversal: "Uang Cuti Dibatalkan",
+    monthly_accrual: "Jatah Bulanan",
 }
 
 export function QuotasPageClient({

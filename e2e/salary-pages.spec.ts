@@ -7,6 +7,7 @@ const pages = [
     "/salary/static-components?employeeID=1",
     "/salary/additional-components?employeeID=1",
     "/salary/extra-infos?employeeID=1",
+    "/salary/leave-conversions?month=2024-11",
     "/salary/snapshots",
     "/salary/snapshots/1",
 ]

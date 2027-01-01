@@ -106,6 +106,7 @@ const menu: NavGroup[] = [
             { name: "Komponen Statis", href: "/salary/static-components" },
             { name: "Komponen Tambahan", href: "/salary/additional-components" },
             { name: "Informasi Tambahan", href: "/salary/extra-infos" },
+            { name: "Uangkan Cuti", href: "/salary/leave-conversions" },
             { name: "Snapshot Gaji", href: "/salary/snapshots" },
         ],
     },

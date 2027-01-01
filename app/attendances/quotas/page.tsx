@@ -4,6 +4,8 @@ import { auth } from "@/lib/auth"
 import { getAttendanceQuotas, getQuotaAuditLogs } from "@/lib/api/attendance"
 import { getEmployees } from "@/lib/api/employee"
 import { QuotasPageClient } from "./quotas-page-client"
+import { Button } from "@/components/ui/button"
+import Link from "next/link"
 import { PageHeader } from "@/components/page-header"
 
 export const metadata: Metadata = {
@@ -29,6 +31,11 @@ export default function AttendanceQuotasPage(): React.ReactElement {
             <PageHeader
                 title="Kuota Kehadiran"
                 description="Kelola kuota kehadiran karyawan berdasarkan jenis kehadiran."
+                actions={
+                    <Button variant="outline" asChild>
+                        <Link href="/salary/leave-conversions">Uangkan cuti</Link>
+                    </Button>
+                }
             />
             <Suspense
                 fallback={

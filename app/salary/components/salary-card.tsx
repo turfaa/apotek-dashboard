@@ -13,6 +13,8 @@ import Link from "next/link"
 
 // The component apotek-hris adds for Penjualan Barang ED bonuses.
 const ED_SALES_COMPONENT = "Bonus penjualan ED"
+// And for leave converted into salary on Uangkan Cuti.
+const LEAVE_CONVERSION_COMPONENT = "Cuti diuangkan"
 
 export interface SalaryCardProps {
     salary: Salary
@@ -21,9 +23,23 @@ export interface SalaryCardProps {
     // Where the "Bonus penjualan ED" component links to: the records it is
     // made of. Unlinked when absent, as in printed snapshots.
     edSalesHref?: string
+    // Likewise for "Cuti diuangkan": Uangkan Cuti for the month.
+    leaveConversionsHref?: string
 }
 
-export function SalaryCard({ salary, employeeName, monthDisplay, edSalesHref }: SalaryCardProps): React.ReactElement {
+export function SalaryCard({
+    salary,
+    employeeName,
+    monthDisplay,
+    edSalesHref,
+    leaveConversionsHref,
+}: SalaryCardProps): React.ReactElement {
+    const hrefOf = (description: string): string | undefined => {
+        if (description.startsWith(ED_SALES_COMPONENT)) return edSalesHref
+        if (description.startsWith(LEAVE_CONVERSION_COMPONENT)) return leaveConversionsHref
+        return undefined
+    }
+
     return (
         <Card>
             <CardHeader className="px-4 sm:px-6">
@@ -48,13 +64,10 @@ export function SalaryCard({ salary, employeeName, monthDisplay, edSalesHref }: 
                             {salary.components.map((component, index) => (
                                 <TableRow key={index}>
                                     <TableCell>
-                                        {edSalesHref && component.description.startsWith(ED_SALES_COMPONENT) ? (
-                                            <Link href={edSalesHref} className="text-link underline-offset-4 hover:underline print:no-underline">
-                                                {component.description}
-                                            </Link>
-                                        ) : (
-                                            component.description
-                                        )}
+                                        <ComponentName
+                                            description={component.description}
+                                            href={hrefOf(component.description)}
+                                        />
                                     </TableCell>
                                     <TableCell className="text-right">
                                         {component.multiplier.toLocaleString("id-ID")}
@@ -109,5 +122,14 @@ export function SalaryCard({ salary, employeeName, monthDisplay, edSalesHref }: 
                 </div>
             </CardContent>
         </Card>
+    )
+}
+
+function ComponentName({ description, href }: { description: string; href?: string }): React.ReactElement {
+    if (!href) return <>{description}</>
+    return (
+        <Link href={href} className="text-link underline-offset-4 hover:underline print:no-underline">
+            {description}
+        </Link>
     )
 }

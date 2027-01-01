@@ -191,6 +191,9 @@ export type QuotaAuditLogReason =
     | "manual_set"
     | "attendance_deduction"
     | "attendance_restoration"
+    | "leave_conversion"
+    | "leave_conversion_reversal"
+    | "monthly_accrual"
 
 export async function getAttendanceQuotas(
     session?: Session | null,

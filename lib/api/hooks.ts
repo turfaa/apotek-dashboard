@@ -28,6 +28,7 @@ import {
     SalesStatisticsResponse,
     getSalesStatistics,
 } from "@/lib/api/sale-statistics"
+import { getLeaveConversions } from "@/lib/api/leave-conversions"
 import {
     getSalary,
     getSalaryAdditionalComponents,
@@ -745,4 +746,12 @@ export function useSupplierBankAccount(vmedisId: number | undefined) {
         ([, vmedisId]) => getSupplierBankAccount(vmedisId),
         { revalidateOnFocus: false },
     )
+}
+
+// Uangkan Cuti of a salary month.
+export function useLeaveConversions(month: string) {
+    return useSWR(["leave-conversions", month], ([, month]) => getLeaveConversions(month), {
+        ...salarySWRConfig,
+        onError: (error) => console.error("Failed to load leave conversions:", error),
+    })
 }
