@@ -297,6 +297,56 @@ function salary(employeeID, month) {
     }
 }
 
+// Kasbon Karyawan, tracked from December 2026. February 2027 has none, Vmedis
+// can't be read in March, and in April every deduction finds a changed debt.
+// Like the other writes, a save answers with its result but isn't kept.
+const debtJournals = [
+    { voucherNo: "JRLM2612080002", time: "2026-12-08T14:46:09+07:00", description: "kasbon andi", username: "kasir.budi", kind: "debt", amount: 500000, employeeID: null, suggestedEmployeeID: 1, ignored: false },
+    { voucherNo: "JRLM2612100001", time: "2026-12-10T09:12:00+07:00", description: "Kasbon Budi", username: "kasir.budi", kind: "debt", amount: 300000, employeeID: 2, suggestedEmployeeID: 2, ignored: false },
+    { voucherNo: "JRLM2612150004", time: "2026-12-15T19:30:00+07:00", description: "kasbon", username: "kasir.andi", kind: "debt", amount: 150000, employeeID: null, suggestedEmployeeID: null, ignored: false },
+    { voucherNo: "JRLM2612200001", time: "2026-12-20T10:00:00+07:00", description: "Kasbon Citra", username: "kasir.andi", kind: "debt", amount: 200000, employeeID: 3, suggestedEmployeeID: 3, ignored: false },
+    { voucherNo: "JRLM2612280003", time: "2026-12-28T16:05:00+07:00", description: "bayar kasbon budi tunai", username: "kasir.andi", kind: "payment", amount: 50000, employeeID: null, suggestedEmployeeID: 2, ignored: false },
+    { voucherNo: "JRLM2612290001", time: "2026-12-29T16:05:00+07:00", description: "bayar lebih dewi", username: "kasir.andi", kind: "payment", amount: 25000, employeeID: 4, suggestedEmployeeID: null, ignored: false },
+]
+
+function employeeDebts(month, { assignments = [], deductions = [] } = {}) {
+    const journals = month === "2027-02" ? [] : debtJournals.map((j) => {
+        const saved = assignments.find((a) => a.voucherNo === j.voucherNo)
+        return saved ? { ...j, employeeID: saved.employeeID, ignored: saved.ignored } : j
+    })
+    return {
+        month,
+        startMonth: "2026-12",
+        fetchedAt: iso(new Date()),
+        journals: journals.map((j) => ({ ...j, amount: String(j.amount) })),
+        employees: employees.map((e) => {
+            const sum = (kind) => journals.filter((j) => j.employeeID === e.id && j.kind === kind).reduce((n, j) => n + j.amount, 0)
+            const deducted = Number(deductions.find((d) => d.employeeID === e.id)?.amount ?? 0)
+            const owed = sum("debt") - sum("payment")
+            const snapshot = e.id === 3
+            return {
+                employeeID: e.id, carriedOver: "0", newDebt: String(sum("debt")), paid: String(sum("payment")), debt: String(owed - deducted),
+                salaryTotal: e.id === 2 ? "200000" : "4300000",
+                deduction: deducted ? { componentID: 2, amount: String(deducted) } : null,
+                blockedReason: snapshot ? "snapshot" : owed < 0 ? "overpaid" : null,
+                snapshotID: snapshot ? 3 : null,
+            }
+        }),
+        accountDifference: month === "2027-02" ? "75000" : "0",
+    }
+}
+
+function employeeDebtsRoute(m, body) {
+    const month = m[1]
+    if (month < "2026-12") return raw(400, {}, { message: "kasbon dihitung mulai 2026-12" })
+    if (month === "2027-03") return raw(502, {}, { message: "jurnal Piutang Pegawai tidak bisa diambil dari Vmedis" })
+    if (month === "2027-04" && body?.deductions?.length) {
+        const changes = body.deductions.map((d) => ({ employeeID: d.employeeID, expectedDebt: d.expectedDebt, debt: String(Number(d.expectedDebt) - 100000) }))
+        return raw(409, {}, { message: "utang berubah", changes })
+    }
+    return employeeDebts(month, body ?? {})
+}
+
 const salarySnapshots = [1, 2, 3].map((id) => ({
     id,
     employeeID: id,
@@ -2016,8 +2066,13 @@ const hris = [
     ["GET", /^\/v1\/salary\/snapshots\/(\d+)$/, (m) => withJournalStatus(salarySnapshots.find((s) => s.id === Number(m[1])) ?? salarySnapshots[0])],
     ["GET", /^\/v1\/salary\/(\d+)\/static-components$/, (m) => salaryComponents.map((c, i) => ({ id: i + 1, employeeID: Number(m[1]), ...c }))],
     ["GET", /^\/v1\/salary\/(\d{4}-\d{2})\/(\d+)\/additional-components$/, (m) => [
-        { id: 1, employeeID: Number(m[2]), month: m[1], description: "Bonus", amount: "100000", multiplier: "1", total: "100000" },
+        { id: 1, employeeID: Number(m[2]), month: m[1], description: "Bonus", amount: "100000", multiplier: "1", total: "100000", fromEmployeeDebt: false },
+        { id: 2, employeeID: Number(m[2]), month: m[1], description: "Utang kasbon", amount: "-200000", multiplier: "1", total: "-200000", fromEmployeeDebt: true },
     ]],
+    // Citra's month has a snapshot.
+    ["DELETE", /^\/v1\/salary\/(\d{4}-\d{2})\/3\/additional-components\/2$/, () => raw(409, {}, { message: "potongan kasbon ini sudah ada di snapshot gaji bulan tersebut, jadi tidak bisa dihapus; hapus snapshotnya dulu" })],
+    ["GET", /^\/v1\/salary\/(\d{4}-\d{2})\/employee-debts$/, employeeDebtsRoute],
+    ["POST", /^\/v1\/salary\/(\d{4}-\d{2})\/employee-debts$/, employeeDebtsRoute],
     ["GET", /^\/v1\/salary\/(\d{4}-\d{2})\/(\d+)\/extra-infos$/, (m) => salary(Number(m[2]), m[1]).extraInfos],
     ["GET", /^\/v1\/salary\/(\d{4}-\d{2})\/(\d+)$/, (m) => salary(Number(m[2]), m[1])],
 ]

@@ -3,6 +3,7 @@
 import { useState } from "react"
 import {
     SalaryAdditionalComponent,
+    SalaryApiError,
     SalaryStaticComponent,
     deleteSalaryAdditionalComponent,
 } from "@/lib/api/salary"
@@ -16,7 +17,7 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog"
 import { SalaryComponentsTable } from "./salary-components-table"
-import { DeleteConfirmDialog } from "./delete-confirm-dialog"
+import { DeleteConfirmDialog, deleteAdditionalComponentDescription } from "./delete-confirm-dialog"
 import { toast } from "sonner"
 
 interface RemoveAdditionalComponentsDialogProps {
@@ -53,7 +54,7 @@ export function RemoveAdditionalComponentsDialog({
     const handleDeleteConfirm = async () => {
         if (!componentToDelete || !session) return
         try {
-            await deleteSalaryAdditionalComponent(employeeID, month, componentToDelete.id, session)
+            await deleteSalaryAdditionalComponent(employeeID, month, componentToDelete.id)
             toast.success("Komponen gaji tambahan berhasil dihapus")
             setShowDeleteConfirm(false)
             setComponentToDelete(null)
@@ -61,7 +62,9 @@ export function RemoveAdditionalComponentsDialog({
             await onSuccess?.()
         } catch (error) {
             console.error("Failed to delete additional component:", error)
-            toast.error("Gagal menghapus komponen gaji tambahan")
+            toast.error("Gagal menghapus komponen gaji tambahan", {
+                description: error instanceof SalaryApiError ? error.message : undefined,
+            })
         }
     }
 
@@ -97,7 +100,7 @@ export function RemoveAdditionalComponentsDialog({
                 component={componentToDelete}
                 onConfirm={handleDeleteConfirm}
                 title="Hapus Komponen Gaji Tambahan"
-                description="Apakah Anda yakin ingin menghapus komponen gaji tambahan ini? Tindakan ini tidak dapat dibatalkan."
+                description={deleteAdditionalComponentDescription(componentToDelete)}
             />
         </>
     )

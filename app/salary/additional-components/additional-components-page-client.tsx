@@ -7,7 +7,8 @@ import MonthPicker from "@/components/month-picker"
 import { EmployeePicker } from "@/components/employee-picker"
 import { Employee } from "@/lib/api/employee"
 import { 
-    SalaryAdditionalComponent, 
+    SalaryAdditionalComponent,
+    SalaryApiError,
     SalaryStaticComponent,
     deleteSalaryAdditionalComponent
 } from "@/lib/api/salary"
@@ -15,14 +16,16 @@ import { useSalaryAdditionalComponents } from "@/lib/api/hooks"
 import { Session } from "next-auth"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Plus, Users } from "lucide-react"
+import { HandCoins, Plus, Users } from "lucide-react"
 import { format } from "date-fns"
 import { id } from "date-fns/locale"
 import { SalaryComponentsTable } from "../components/salary-components-table"
 import { AddComponentDialog } from "../components/add-component-dialog"
 import { BulkAddComponentDialog } from "../components/bulk-add-component-dialog"
-import { DeleteConfirmDialog } from "../components/delete-confirm-dialog"
+import { DeleteConfirmDialog, deleteAdditionalComponentDescription } from "../components/delete-confirm-dialog"
 import { useSalaryMutations } from "../hooks"
+import Link from "next/link"
+import { toast } from "sonner"
 
 interface AdditionalComponentsPageClientProps {
     employeesPromise: Promise<Employee[]>
@@ -97,13 +100,15 @@ export function AdditionalComponentsPageClient({
                 parseInt(searchParams.employeeID),
                 searchParams.month,
                 componentToDelete.id,
-                session
             )
             await reloadAdditionalComponents() // Reload the list
             setShowDeleteDialog(false)
             setComponentToDelete(null)
         } catch (error) {
             console.error("Failed to delete additional component:", error)
+            toast.error("Gagal menghapus komponen gaji tambahan", {
+                description: error instanceof SalaryApiError ? error.message : undefined,
+            })
         }
     }
 
@@ -114,7 +119,7 @@ export function AdditionalComponentsPageClient({
 
     return (
         <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row gap-4 items-end">
+            <div className="flex flex-col flex-wrap gap-4 sm:flex-row sm:items-end">
                 <div className="flex-1">
                     <label className="text-sm font-medium mb-2 block">
                         Bulan
@@ -127,6 +132,12 @@ export function AdditionalComponentsPageClient({
                     </label>
                     <EmployeePicker employees={employees} />
                 </div>
+                <Button variant="outline" asChild>
+                    <Link href={`/salary/kasbon?month=${searchParams.month}`}>
+                        <HandCoins className="h-4 w-4 mr-2" aria-hidden />
+                        Ambil dari Kasbon
+                    </Link>
+                </Button>
                 <Button variant="outline" onClick={() => setShowBulkAddDialog(true)}>
                     <Users className="h-4 w-4 mr-2" />
                     Tambah Massal
@@ -184,7 +195,7 @@ export function AdditionalComponentsPageClient({
                 component={componentToDelete}
                 onConfirm={handleDeleteComponent}
                 title="Hapus Komponen Gaji Tambahan"
-                description="Apakah Anda yakin ingin menghapus komponen gaji tambahan ini? Tindakan ini tidak dapat dibatalkan."
+                description={deleteAdditionalComponentDescription(componentToDelete)}
             />
 
             <BulkAddComponentDialog

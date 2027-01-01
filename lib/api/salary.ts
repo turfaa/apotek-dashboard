@@ -58,6 +58,9 @@ export interface SalaryAdditionalComponent {
     amount: number
     multiplier: number
     total: number
+    // Whether it deducts a debt added in Kasbon Karyawan. Deleting it gives
+    // the debt back.
+    fromEmployeeDebt?: boolean
 }
 
 export interface SalaryExtraInfo {
@@ -274,22 +277,163 @@ export async function createSalaryAdditionalComponent(
     )
 }
 
+// Deletes an additional component, from the browser. Throws SalaryApiError,
+// with HRIS's message: a debt deduction can't be deleted once the month has a
+// snapshot (409).
 export async function deleteSalaryAdditionalComponent(
     employeeID: number,
     month: string,
     componentID: number,
-    session?: Session | null,
 ): Promise<void> {
-    await fetchAPI<void>(
-        "DELETE",
-        `/salary/${month}/${employeeID}/additional-components/${componentID}`,
-        null,
-        {},
-        {
-            forHRIS: true,
-            session: session,
-        },
-    )
+    const res = await fetch(`/api/salary/${month}/${employeeID}/additional-components/${componentID}`, { method: "DELETE" })
+    if (!res.ok) {
+        throw await toSalaryApiError(res)
+    }
+}
+
+// The employees' debts (kasbon) as of a salary month, read live from the
+// Piutang Pegawai account in Vmedis.
+export interface EmployeeDebts {
+    // YYYY-MM.
+    month: string
+    // The first month debts are tracked from, YYYY-MM.
+    startMonth: string
+    fetchedAt: string
+    // The journals to match in this month, oldest first.
+    journals: EmployeeDebtJournal[]
+    // The active employees, and others with a balance.
+    employees: EmployeeDebt[]
+    // How much more Vmedis says employees owe than the balances here do.
+    accountDifference: number
+}
+
+export interface EmployeeDebtJournal {
+    voucherNo: string
+    time: string
+    description: string
+    username: string
+    kind: "debt" | "payment"
+    amount: number
+    // The saved choice: an employee, or ignored. Neither doesn't count yet.
+    employeeID: number | null
+    ignored: boolean
+    suggestedEmployeeID: number | null
+}
+
+// Amounts count only the saved choices.
+export interface EmployeeDebt {
+    employeeID: number
+    // What was left when the month began.
+    carriedOver: number
+    newDebt: number
+    // Repaid since the month began, other than by its own deduction.
+    paid: number
+    // What is still owed, after the month's deduction.
+    debt: number
+    salaryTotal: number
+    deduction: { componentID: number; amount: number } | null
+    blockedReason: "snapshot" | "manual_component" | "overpaid" | null
+    snapshotID: number | null
+}
+
+export interface EmployeeDebtAssignment {
+    voucherNo: string
+    employeeID: number | null
+    ignored: boolean
+}
+
+export interface SaveEmployeeDebtsRequest {
+    assignments: EmployeeDebtAssignment[]
+    // expectedDebt is the debt on screen: HRIS saves nothing when it changed.
+    deductions: { employeeID: number; amount: number; expectedDebt: number }[]
+}
+
+// A debt that isn't what a save expected.
+export interface EmployeeDebtChange {
+    employeeID: number
+    expectedDebt: number
+    debt: number
+}
+
+// Debts changed since they were loaded. Nothing was saved.
+export class EmployeeDebtConflictError extends Error {
+    readonly changes: EmployeeDebtChange[]
+
+    constructor(message: string, changes: EmployeeDebtChange[]) {
+        super(message)
+        this.name = "EmployeeDebtConflictError"
+        this.changes = changes
+    }
+}
+
+// HRIS sends decimals as strings.
+type Underlying<T, K extends keyof T> = Omit<T, K> & Record<K, string>
+
+interface UnderlyingEmployeeDebts extends Omit<EmployeeDebts, "journals" | "employees" | "accountDifference"> {
+    journals: Underlying<EmployeeDebtJournal, "amount">[]
+    employees: (Omit<Underlying<EmployeeDebt, "carriedOver" | "newDebt" | "paid" | "debt" | "salaryTotal">, "deduction"> & {
+        deduction: { componentID: number; amount: string } | null
+    })[]
+    accountDifference: string
+}
+
+function convertEmployeeDebts(u: UnderlyingEmployeeDebts): EmployeeDebts {
+    return {
+        ...u,
+        journals: u.journals.map((j) => ({ ...j, amount: parseFloat(j.amount) })),
+        employees: u.employees.map((e) => ({
+            ...e,
+            carriedOver: parseFloat(e.carriedOver),
+            newDebt: parseFloat(e.newDebt),
+            paid: parseFloat(e.paid),
+            debt: parseFloat(e.debt),
+            salaryTotal: parseFloat(e.salaryTotal),
+            deduction: e.deduction && { ...e.deduction, amount: parseFloat(e.deduction.amount) },
+        })),
+        accountDifference: parseFloat(u.accountDifference),
+    }
+}
+
+// Gets the debts as of a month, from the browser. Throws SalaryApiError: 400
+// for a month before debts are tracked, 502 while Vmedis can't be read.
+export async function getEmployeeDebts(month: string): Promise<EmployeeDebts> {
+    const res = await fetch(`/api/salary/${month}/employee-debts`, { cache: "no-store" })
+    if (!res.ok) {
+        throw await toSalaryApiError(res)
+    }
+
+    return convertEmployeeDebts(await res.json())
+}
+
+// Saves whose the journals are, and adds the deductions to the month's
+// salaries, all or nothing. Throws EmployeeDebtConflictError and
+// SalaryApiError.
+export async function saveEmployeeDebts(month: string, request: SaveEmployeeDebtsRequest): Promise<EmployeeDebts> {
+    const res = await fetch(`/api/salary/${month}/employee-debts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            assignments: request.assignments,
+            deductions: request.deductions.map((d) => ({
+                employeeID: d.employeeID,
+                amount: String(d.amount),
+                expectedDebt: String(d.expectedDebt),
+            })),
+        }),
+    })
+    if (!res.ok) {
+        const body: { message: string; changes?: Underlying<EmployeeDebtChange, "expectedDebt" | "debt">[] } | null =
+            await res.clone().json().catch(() => null)
+        if (res.status === 409 && body?.changes?.length) {
+            throw new EmployeeDebtConflictError(
+                body.message,
+                body.changes.map((c) => ({ ...c, expectedDebt: parseFloat(c.expectedDebt), debt: parseFloat(c.debt) })),
+            )
+        }
+        throw await toSalaryApiError(res)
+    }
+
+    return convertEmployeeDebts(await res.json())
 }
 
 export interface BulkCreateAdditionalComponentRequest {

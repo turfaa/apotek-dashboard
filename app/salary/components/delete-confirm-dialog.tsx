@@ -10,6 +10,14 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 
+// What deleting an additional component does.
+export function deleteAdditionalComponentDescription(component: SalaryAdditionalComponent | null): string {
+    if (component?.fromEmployeeDebt) {
+        return `Menghapus “${component.description}” mengembalikan utangnya ke Kasbon Karyawan. Tidak bisa dihapus kalau snapshot bulan ini sudah ada.`
+    }
+    return "Apakah Anda yakin ingin menghapus komponen gaji tambahan ini? Tindakan ini tidak dapat dibatalkan."
+}
+
 interface DeleteConfirmDialogProps {
     open: boolean
     onOpenChange: (open: boolean) => void

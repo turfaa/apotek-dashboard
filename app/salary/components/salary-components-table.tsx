@@ -8,6 +8,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Trash2 } from "lucide-react"
 
@@ -45,7 +46,12 @@ export function SalaryComponentsTable({
                 {components.map((component) => (
                     <TableRow key={component.id}>
                         <TableCell className="font-medium">
-                            {component.description}
+                            <span className="inline-flex flex-wrap items-center gap-2">
+                                {component.description}
+                                {"fromEmployeeDebt" in component && component.fromEmployeeDebt && (
+                                    <Badge variant="secondary">Dari Kasbon</Badge>
+                                )}
+                            </span>
                         </TableCell>
                         <TableCell className="text-right">
                             {component.multiplier.toLocaleString("id-ID")}

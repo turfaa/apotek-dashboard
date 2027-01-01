@@ -12,7 +12,7 @@ import {
 
 const pagesOf = (groups: NavGroup[]) => groups.flatMap((g) => g.pages)
 
-test("ADMIN sees all 33 menu pages, in the PRD's groups and order", () => {
+test("ADMIN sees all 34 menu pages, in the PRD's groups and order", () => {
     const groups = allowedNavigation(Role.ADMIN)
     assert.deepEqual(
         groups.map((g) => g.name),
@@ -29,7 +29,7 @@ test("ADMIN sees all 33 menu pages, in the PRD's groups and order", () => {
             "Pengaturan",
         ],
     )
-    assert.equal(pagesOf(groups).length, 33)
+    assert.equal(pagesOf(groups).length, 34)
     assert.deepEqual(
         groups.find((g) => g.name === "Penjualan")?.pages.map((p) => p.name),
         ["Daftar Penjualan", "Retur Penjualan", "Obat Terjual", "Harga Jual Terakhir", "Laporan Shift"],
@@ -117,7 +117,7 @@ test("page search matches page and group names, among allowed pages only", () =>
     )
     assert.deepEqual(
         searchPages(admin, "  GAJI ").map((h) => h.page.name),
-        ["Kalkulator Gaji", "Komponen Statis", "Komponen Tambahan", "Informasi Tambahan", "Uangkan Cuti", "Snapshot Gaji"],
+        ["Kalkulator Gaji", "Komponen Statis", "Komponen Tambahan", "Kasbon Karyawan", "Informasi Tambahan", "Uangkan Cuti", "Snapshot Gaji"],
     )
     assert.deepEqual(searchPages(admin, "zzz"), [])
     assert.deepEqual(searchPages(admin, "   "), [])

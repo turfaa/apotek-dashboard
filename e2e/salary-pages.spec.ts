@@ -6,6 +6,7 @@ const pages = [
     "/salary/calculator?employeeID=1",
     "/salary/static-components?employeeID=1",
     "/salary/additional-components?employeeID=1",
+    "/salary/kasbon?month=2026-12",
     "/salary/extra-infos?employeeID=1",
     "/salary/leave-conversions?month=2024-11",
     "/salary/snapshots",

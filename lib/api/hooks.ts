@@ -34,6 +34,7 @@ import {
     getSalaryAdditionalComponents,
     getSalaryExtraInfos,
     getSalarySnapshots,
+    getEmployeeDebts,
     getSalarySnapshotJournal,
     getSalarySnapshotJournals,
     getBIFASTPreview,
@@ -608,6 +609,17 @@ export function useSalarySnapshots(
             onError: (error) => console.error("Failed to load snapshots:", error),
         },
     )
+}
+
+// The employees' debts as of a month. They are read live from Vmedis, so a
+// failure waits for the admin's Coba lagi instead of retrying by itself.
+export function useEmployeeDebts(month: string) {
+    return useSWR(["employee-debts", month], ([, month]) => getEmployeeDebts(month), {
+        ...salarySWRConfig,
+        revalidateOnReconnect: false,
+        shouldRetryOnError: false,
+        onError: (error) => console.error("Failed to load employee debts:", error),
+    })
 }
 
 // The Vmedis journal of a snapshot. Never cached by SWR across focus: it
