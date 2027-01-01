@@ -1,4 +1,6 @@
-// Numbers for Ringkasan (FR-16): the three totals and one bar per hour or day.
+// Numbers for Ringkasan (FR-16): the totals and one bar per hour or day.
+// Returns (Retur Penjualan FR-14) count on the day they were made; net sales
+// are sales minus those returns, and can be negative.
 //
 // The backend's `history` is pulled about hourly and is cumulative within a
 // day; `dailyHistory` has one entry per day with that day's totals. As before
@@ -9,15 +11,20 @@ export interface SalesPoint {
     pulledAt: Date
     totalSales: number
     numberOfSales: number
+    // Cumulative within the day like totalSales; null when unknown.
+    totalReturns?: number | null
 }
 
-export type SalesMetric = "amount" | "count" | "average"
+export type SalesMetric = "amount" | "net" | "count" | "average"
 
 export interface SalesBucket {
     at: Date
     // Sales since the previous bucket of the same day (or the whole day).
     amount: number
     count: number
+    // Returns made since the previous bucket of the same day; null when
+    // unknown.
+    returns: number | null
 }
 
 export interface SalesSummary {
@@ -26,6 +33,10 @@ export interface SalesSummary {
     amount: number
     count: number
     average: number
+    // The returns made in the range, and amount minus them. Null when the
+    // returns of any day are unknown (before 2026-01-01).
+    returns: number | null
+    net: number | null
     lastUpdated?: Date
 }
 
@@ -60,6 +71,7 @@ export function summarizeSales(
                     ? point.numberOfSales - previous.numberOfSales
                     : point.numberOfSales,
             ),
+            returns: returnsStep(point, continues ? previous : undefined),
         }
     })
 
@@ -67,11 +79,16 @@ export function summarizeSales(
     // negative step can't change them.
     let amount = 0
     let count = 0
+    let returns: number | null = 0
     source.forEach((point, i) => {
         const next = source[i + 1]
         if (!next || !sameDay(point.pulledAt, next.pulledAt)) {
             amount += point.totalSales
             count += point.numberOfSales
+            returns =
+                returns === null || point.totalReturns == null
+                    ? null
+                    : returns + point.totalReturns
         }
     })
 
@@ -86,8 +103,19 @@ export function summarizeSales(
         amount,
         count,
         average: average(amount, count),
+        returns,
+        net: returns === null ? null : amount - returns,
         lastUpdated: source[source.length - 1]?.pulledAt,
     }
+}
+
+// returnsStep is the returns made between previous (of the same day) and
+// point, or on point's day so far without previous.
+function returnsStep(point: SalesPoint, previous?: SalesPoint): number | null {
+    if (point.totalReturns == null) return null
+    if (!previous) return point.totalReturns
+    if (previous.totalReturns == null) return null
+    return Math.max(0, point.totalReturns - previous.totalReturns)
 }
 
 // The hours before the first sale and after the last one are left out. Empty
@@ -105,10 +133,19 @@ export function average(amount: number, count: number): number {
     return count === 0 ? 0 : amount / count
 }
 
-export function bucketValue(bucket: SalesBucket, metric: SalesMetric): number {
+// bucketValue is the bucket's value of the metric. Net sales are null when
+// the bucket's returns are unknown.
+export function bucketValue(
+    bucket: SalesBucket,
+    metric: SalesMetric,
+): number | null {
     switch (metric) {
         case "amount":
             return bucket.amount
+        case "net":
+            return bucket.returns === null
+                ? null
+                : bucket.amount - bucket.returns
         case "count":
             return bucket.count
         case "average":
@@ -127,7 +164,8 @@ export function bucketLabel(at: Date, unit: "hour" | "day"): string {
         })
 }
 
-// Short values for bar labels and the axis: "1,2 jt", "420 rb", "14".
+// Short values for bar labels and the axis: "1,2 jt", "420 rb", "14",
+// "-1,2 jt".
 export function shortNumber(value: number): string {
     const format = (v: number) =>
         v.toLocaleString("id-ID", { maximumFractionDigits: 1 })

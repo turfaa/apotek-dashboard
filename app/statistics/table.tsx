@@ -16,6 +16,11 @@ export default function StatisticsTable({
 }: StatisticsTableProps): React.ReactElement {
     const totalSales = statistics.reduce((a, b) => a + b.totalSales, 0)
     const numberOfSales = statistics.reduce((a, b) => a + b.numberOfSales, 0)
+    // Unknown (—) when any day's returns are, before 2026-01-01.
+    const totalReturns = statistics.reduce<number | null>(
+        (a, b) => (a === null || b.totalReturns === null ? null : a + b.totalReturns),
+        0,
+    )
 
     if (statistics.length === 0) {
         return (
@@ -27,7 +32,7 @@ export default function StatisticsTable({
 
     return (
         <div className="overflow-x-auto rounded-xl border">
-            <table className="w-full min-w-[560px] border-separate border-spacing-0 text-sm">
+            <table className="w-full min-w-[760px] border-separate border-spacing-0 text-sm">
                 <thead>
                     <tr>
                         <th scope="col" className={cn(head, "w-12 text-left")}>
@@ -44,6 +49,12 @@ export default function StatisticsTable({
                         </th>
                         <th scope="col" className={cn(head, "text-right")}>
                             Rata-rata per penjualan
+                        </th>
+                        <th scope="col" className={cn(head, "text-right")}>
+                            Retur
+                        </th>
+                        <th scope="col" className={cn(head, "text-right")}>
+                            Penjualan bersih
                         </th>
                     </tr>
                 </thead>
@@ -84,6 +95,15 @@ export default function StatisticsTable({
                                     ),
                                 )}
                             </td>
+                            <td className={cn(cell, "text-right")}>
+                                {formatReturns(statistic.totalReturns)}
+                            </td>
+                            <td className={cn(cell, "text-right")}>
+                                {formatNet(
+                                    statistic.totalSales,
+                                    statistic.totalReturns,
+                                )}
+                            </td>
                         </tr>
                     ))}
                 </tbody>
@@ -106,9 +126,25 @@ export default function StatisticsTable({
                         <td className={cn(foot, "text-right")}>
                             {rupiah.format(average(totalSales, numberOfSales))}
                         </td>
+                        <td className={cn(foot, "text-right")}>
+                            {formatReturns(totalReturns)}
+                        </td>
+                        <td className={cn(foot, "text-right")}>
+                            {formatNet(totalSales, totalReturns)}
+                        </td>
                     </tr>
                 </tfoot>
             </table>
         </div>
     )
+}
+
+// A day's returns, shown as a deduction; "—" when unknown.
+function formatReturns(returns: number | null): string {
+    if (returns === null) return "—"
+    return returns === 0 ? rupiah.format(0) : rupiah.format(-returns)
+}
+
+function formatNet(sales: number, returns: number | null): string {
+    return returns === null ? "—" : rupiah.format(sales - returns)
 }

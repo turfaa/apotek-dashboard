@@ -70,6 +70,16 @@ export function EDSalesReport({ report, employees, isAdmin }: EDSalesReportProps
 
     return (
         <div className="flex flex-col gap-6">
+            {report.returnsUnchecked && (
+                <p
+                    role="status"
+                    className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+                >
+                    Retur penjualan belum bisa dicek ke Vmedis saat ini. Bonus dihitung dari data retur terakhir;
+                    snapshot gaji baru bisa dibuat setelah retur bisa dicek.
+                </p>
+            )}
+
             <Stats report={report} percent={percent} />
 
             {report.records.length === 0 ? (
@@ -164,7 +174,10 @@ function Stats({ report, percent }: { report: EDSalesMonth; percent: number }): 
             <div className="bg-background px-5 py-4">
                 <dt className="text-sm text-muted-foreground">Total penjualan ED</dt>
                 <dd className="mt-1 text-2xl font-semibold tabular-nums">{rupiah.format(report.total.base)}</dd>
-                <dd className="text-xs text-muted-foreground">{report.records.length} baris obat</dd>
+                <dd className="text-xs text-muted-foreground">
+                    {report.records.length} baris obat
+                    {report.records.some((r) => r.returnedAmount > 0) && " · setelah retur"}
+                </dd>
             </div>
             <div className="bg-background px-5 py-4">
                 <dt className="text-sm text-muted-foreground">Total bonus ({percent}%)</dt>
@@ -298,6 +311,19 @@ function RecordRow({
                 </div>
                 <div className="text-muted-foreground @3xl:order-4 @3xl:text-foreground">
                     {r.amount.toLocaleString("id-ID")} {r.unit}
+                    {r.returnedAmount > 0 && (
+                        <span className="ml-1.5 whitespace-nowrap rounded-full bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                            Diretur {r.returnedAmount.toLocaleString("id-ID")} {r.unit}
+                        </span>
+                    )}
+                    {r.returnedAfterSnapshot && (
+                        <span
+                            className="ml-1.5 whitespace-nowrap rounded-full bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
+                            title="Barang diretur setelah gaji bulan ini di-snapshot: bonus yang sudah dibayar tidak berubah"
+                        >
+                            Diretur setelah gaji di-snapshot
+                        </span>
+                    )}
                     <span className="@3xl:hidden">
                         {" "}
                         · {discount}
@@ -309,7 +335,13 @@ function RecordRow({
                     </div>
                 </div>
                 <div className="font-semibold tabular-nums @3xl:order-5 @3xl:text-right @3xl:font-normal">
-                    {rupiah.format(r.base)}
+                    {rupiah.format(r.effectiveBase)}
+                    {r.effectiveBase !== r.base && (
+                        <div className="text-xs font-normal text-muted-foreground">
+                            <span className="sr-only">Sebelum retur </span>
+                            <s>{rupiah.format(r.base)}</s>
+                        </div>
+                    )}
                     <div className="text-xs font-normal text-muted-foreground">bonus {rupiah.format(r.bonus)}</div>
                 </div>
                 <div className="@3xl:order-6">

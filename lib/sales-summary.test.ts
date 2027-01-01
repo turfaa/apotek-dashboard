@@ -115,7 +115,7 @@ test("no data: zeros, and no average from dividing by zero", () => {
     assert.equal(summary.amount, 0)
     assert.equal(summary.average, 0)
     assert.equal(summary.lastUpdated, undefined)
-    assert.equal(bucketValue({ at: at(16, 8), amount: 0, count: 0 }, "average"), 0)
+    assert.equal(bucketValue({ at: at(16, 8), amount: 0, count: 0, returns: 0 }, "average"), 0)
 })
 
 test("labels: hours and Indonesian day names", () => {
@@ -129,4 +129,37 @@ test("short numbers for bar labels", () => {
     assert.equal(shortNumber(26_613.4), "26,6 rb")
     assert.equal(shortNumber(14), "14")
     assert.equal(shortNumber(0), "0")
+})
+
+test("net sales: sales minus the returns made, per bucket and in total, and can go below zero", () => {
+    const withReturns = (p: SalesPoint, totalReturns: number | null): SalesPoint => ({ ...p, totalReturns })
+    const history = [
+        withReturns(point(16, 8, 100_000, 4), 0),
+        withReturns(point(16, 9, 120_000, 5), 50_000), // a return of an older sale
+        withReturns(point(16, 10, 300_000, 10), 50_000),
+    ]
+    const summary = summarizeSales(history, [history[2]])
+
+    assert.deepEqual(
+        summary.buckets.map((b) => bucketValue(b, "net")),
+        [100_000, -30_000, 180_000],
+    )
+    assert.equal(summary.returns, 50_000)
+    assert.equal(summary.net, 250_000)
+    assert.equal(summary.amount, 300_000) // Nominal penjualan stays before returns
+})
+
+test("net sales: unknown when any day's returns are (before 2026)", () => {
+    const daily = [
+        { ...point(15, 23, 100_000, 4), totalReturns: null },
+        { ...point(16, 23, 200_000, 8), totalReturns: 10_000 },
+    ]
+    const history = Array.from({ length: 30 }, (_, i) => point(15, 0, i, i))
+    const summary = summarizeSales(history, daily)
+
+    assert.equal(summary.unit, "day")
+    assert.equal(summary.returns, null)
+    assert.equal(summary.net, null)
+    assert.equal(bucketValue(summary.buckets[0], "net"), null)
+    assert.equal(bucketValue(summary.buckets[1], "net"), 190_000)
 })

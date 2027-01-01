@@ -45,21 +45,54 @@ export default function SoldDrugsTable({
         (total, drug) => total + drug.totalAmount,
         0,
     )
+    // Returns are unknown for a range starting before 2026 (all null then).
+    const returnsKnown = drugs.some((d) => d.returnOccurrences != null)
+    const totalReturned = filteredDrugs.reduce(
+        (total, drug) => total + (drug.returnAmount ?? 0),
+        0,
+    )
 
     const table: TableType = {
-        header: ["No", "Nama Obat", "Pabrik", "Terjual", "Total Harga"],
-        align: ["left", "left", "left", "right", "right"],
+        header: [
+            "No",
+            "Nama Obat",
+            "Pabrik",
+            "Terjual",
+            "Total Harga",
+            "Retur",
+            "Nilai Retur",
+            "Total Bersih",
+        ],
+        align: ["left", "left", "left", "right", "right", "right", "right", "right"],
         rows: filteredDrugs.map((drug, index) => ({
             id: drug.drug.vmedisCode || String(index),
             columns: [
                 index + 1,
                 drug.drug.name,
                 drug.drug.manufacturer,
-                `${drug.occurrences.toLocaleString("id-ID")} Kali`,
+                timesText(drug.occurrences),
                 rupiah.format(drug.totalAmount),
+                drug.returnOccurrences == null
+                    ? "—"
+                    : timesText(drug.returnOccurrences),
+                drug.returnAmount == null
+                    ? "—"
+                    : deduction(drug.returnAmount),
+                drug.returnAmount == null
+                    ? "—"
+                    : rupiah.format(drug.totalAmount - drug.returnAmount),
             ],
         })),
-        footer: ["Total", "", "", "", rupiah.format(totalPrice)],
+        footer: [
+            "Total",
+            "",
+            "",
+            "",
+            rupiah.format(totalPrice),
+            "",
+            returnsKnown ? deduction(totalReturned) : "—",
+            returnsKnown ? rupiah.format(totalPrice - totalReturned) : "—",
+        ],
     }
 
     return (
@@ -81,4 +114,13 @@ export default function SoldDrugsTable({
             }
         />
     )
+}
+
+function timesText(n: number): string {
+    return `${n.toLocaleString("id-ID")} Kali`
+}
+
+// A returned value, shown as a deduction.
+function deduction(value: number): string {
+    return rupiah.format(value === 0 ? 0 : -value)
 }

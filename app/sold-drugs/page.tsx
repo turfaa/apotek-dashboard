@@ -23,7 +23,7 @@ export default function SoldDrugs(props: {
         <main className="p-4 md:p-10 mx-auto max-w-7xl">
             <PageHeader
                 title="Obat Terjual"
-                description="Obat yang terjual pada rentang tanggal yang dipilih."
+                description="Obat yang terjual pada rentang tanggal yang dipilih, dan yang diretur pada rentang itu (kapan pun dijualnya)."
             >
                 <DateRangePicker />
             </PageHeader>

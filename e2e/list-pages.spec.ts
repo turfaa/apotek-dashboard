@@ -43,8 +43,27 @@ test("Obat Terjual: cards on phones, a table on desktop, both with the total", a
 
     await page.setViewportSize({ width: 1280, height: 900 })
     const table = page.locator("main table").filter({ visible: true })
-    await expect(table.locator("th")).toHaveText(["No", "Nama Obat", "Pabrik", "Terjual", "Total Harga"])
+    await expect(table.locator("th")).toHaveText([
+        "No",
+        "Nama Obat",
+        "Pabrik",
+        "Terjual",
+        "Total Harga",
+        "Retur",
+        "Nilai Retur",
+        "Total Bersih",
+    ])
     await expect(table.locator("tfoot")).toContainText("Rp300.000,00")
+    // The stub's first drug was returned once, for Rp20.000.
+    await expect(table.locator("tfoot")).toContainText("(Rp20.000,00)")
+    await expect(table.locator("tfoot")).toContainText("Rp280.000,00")
+    await expect(table.locator("tbody tr").filter({ hasText: "Paracetamol 500 mg" })).toContainText("1 Kali")
+})
+
+test("Obat Terjual: returns are — before 2026, whose returns aren't known", async ({ page }) => {
+    await page.goto("/sold-drugs?from=2025-12-01&until=2025-12-31")
+    const table = page.locator("main table").filter({ visible: true })
+    await expect(table.locator("tfoot td").last()).toHaveText("—")
 })
 
 test("Obat Terjual: a search with no match says so", async ({ page }) => {

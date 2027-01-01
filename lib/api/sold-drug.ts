@@ -10,6 +10,11 @@ export interface SoldDrug {
     drug: Drug
     occurrences: number
     totalAmount: number
+    // The drug's returned lines, of the returns made in the same range
+    // whenever it was sold. Null (or missing, from an older backend) when the
+    // range starts before 2026-01-01, whose returns aren't known.
+    returnOccurrences?: number | null
+    returnAmount?: number | null
 }
 
 export async function getSoldDrugs(

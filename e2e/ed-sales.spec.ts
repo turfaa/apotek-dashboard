@@ -114,6 +114,45 @@ test.describe("as staff", () => {
     })
 })
 
+test.describe("returns (Retur Penjualan)", () => {
+    test.beforeEach(async ({ context, baseURL }) => {
+        await signIn(context, baseURL!, "staff")
+    })
+
+    // February 2025: Andi's Obat Contoh N Kapsul (Rp36.000) came back 1 of 4
+    // (Rp9.000); Budi's Obat Contoh O Salep came back after his February
+    // salary was snapshotted.
+    test("the bonus is paid on what stayed sold, and a snapshot isn't changed", async ({ page }) => {
+        await page.goto("/ed-sales?month=2025-02")
+        const returned = row(page, "Obat Contoh N Kapsul")
+        await expect(returned).toContainText("Diretur 1 Strip")
+        await expect(returned).toContainText("Rp27.000,00")
+        await expect(returned).toContainText("Sebelum retur Rp36.000,00")
+        await expect(returned).toContainText("bonus Rp2.700,00")
+
+        await expect(row(page, "Obat Contoh O Salep")).toContainText("Diretur setelah gaji di-snapshot")
+        // The recap counts what stayed sold.
+        const recap = page.getByRole("region", { name: "Rekap per karyawan" })
+        await expect(recap.getByRole("row", { name: /Andi/ })).toContainText("Rp27.000,00")
+    })
+
+    test("a month whose returns couldn't be checked says so", async ({ page }) => {
+        await page.goto("/ed-sales?month=2025-03")
+        await expect(page.getByRole("status").filter({ hasText: "Retur penjualan belum bisa dicek" })).toBeVisible()
+    })
+
+    test("a line returned in full can't be picked; one returned in part says how much", async ({ page }) => {
+        await page.goto("/ed-sales")
+        await page.getByRole("button", { name: "Tambah penjualan ED" }).click()
+        const dialog = sheet(page)
+
+        const full = candidate(dialog, "Obat Contoh L Sirup")
+        await expect(full).toContainText("Sudah diretur semua")
+        await expect(full.getByRole("checkbox")).toBeDisabled()
+        await expect(candidate(dialog, "Obat Contoh M Tablet")).toContainText("Diretur 1 Strip")
+    })
+})
+
 test.describe("as admin", () => {
     test.beforeEach(async ({ context, baseURL }) => {
         await signIn(context, baseURL!, "admin")

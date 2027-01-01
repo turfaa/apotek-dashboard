@@ -19,6 +19,9 @@ export default function SoldDrugsTableFallback(): React.ReactElement {
                     <TableHead>Pabrik</TableHead>
                     <TableHead>Terjual</TableHead>
                     <TableHead>Total Harga</TableHead>
+                    <TableHead>Retur</TableHead>
+                    <TableHead>Nilai Retur</TableHead>
+                    <TableHead>Total Bersih</TableHead>
                 </TableRow>
             </TableHeader>
 
@@ -38,6 +41,15 @@ export default function SoldDrugsTableFallback(): React.ReactElement {
                         <TableCell>
                             <Skeleton className="h-4 w-[150px]" />
                         </TableCell>
+                        <TableCell>
+                            <Skeleton className="h-4 w-[60px]" />
+                        </TableCell>
+                        <TableCell>
+                            <Skeleton className="h-4 w-[100px]" />
+                        </TableCell>
+                        <TableCell>
+                            <Skeleton className="h-4 w-[150px]" />
+                        </TableCell>
                     </TableRow>
                 ))}
             </TableBody>
@@ -45,6 +57,13 @@ export default function SoldDrugsTableFallback(): React.ReactElement {
             <TableFooter>
                 <TableRow>
                     <TableCell colSpan={4}>Total</TableCell>
+                    <TableCell>
+                        <Skeleton className="h-4 w-[150px]" />
+                    </TableCell>
+                    <TableCell />
+                    <TableCell>
+                        <Skeleton className="h-4 w-[100px]" />
+                    </TableCell>
                     <TableCell>
                         <Skeleton className="h-4 w-[150px]" />
                     </TableCell>

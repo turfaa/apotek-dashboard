@@ -10,6 +10,11 @@ export interface SalesStatistics {
     pulledAt: Date
     totalSales: number
     numberOfSales: number
+    // Returns made on the day, up to pulledAt (all of them in dailyHistory).
+    // Null before the first date whose returns are copied (2026-01-01), and
+    // from a backend that doesn't send them.
+    totalReturns: number | null
+    numberOfReturns: number | null
 }
 
 interface UnderlyingSalesStatisticsResponse {
@@ -21,6 +26,18 @@ interface UnderlyingSalesStatistics {
     pulledAt: string
     totalSales: number
     numberOfSales: number
+    totalReturns?: number | null
+    numberOfReturns?: number | null
+}
+
+function toSalesStatistics(item: UnderlyingSalesStatistics): SalesStatistics {
+    return {
+        pulledAt: new Date(item.pulledAt),
+        totalSales: item.totalSales,
+        numberOfSales: item.numberOfSales,
+        totalReturns: item.totalReturns ?? null,
+        numberOfReturns: item.numberOfReturns ?? null,
+    }
 }
 
 export async function getSalesStatistics(
@@ -39,21 +56,7 @@ export async function getSalesStatistics(
     )
 
     return {
-        history: underlying.history.map(
-            (item: UnderlyingSalesStatistics): SalesStatistics => {
-                return {
-                    ...item,
-                    pulledAt: new Date(item.pulledAt),
-                }
-            },
-        ),
-        dailyHistory: underlying.dailyHistory.map(
-            (item: UnderlyingSalesStatistics): SalesStatistics => {
-                return {
-                    ...item,
-                    pulledAt: new Date(item.pulledAt),
-                }
-            },
-        ),
+        history: underlying.history.map(toSalesStatistics),
+        dailyHistory: underlying.dailyHistory.map(toSalesStatistics),
     }
 }

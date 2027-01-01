@@ -30,9 +30,18 @@ export interface EDSale {
     unitPrice: number
     // Rupiah.
     discount: number
-    // unitPrice × amount − discount.
+    // unitPrice × amount − discount, as recorded.
     base: number
     bonusRate: number
+    // How much of the line came back (Retur Penjualan), as last checked, and
+    // what that takes off the base. The bonus is effectiveBase × bonusRate.
+    returnedAmount: number
+    returnedBase: number
+    effectiveBase: number
+    returnsCheckedAt: string | null
+    // More came back after the salary month was snapshotted: nothing paid
+    // changes.
+    returnedAfterSnapshot: boolean
     bonus: number
     vmedisSalesman: string
     vmedisCashier: string
@@ -59,6 +68,9 @@ export interface EDSalesMonth {
     summary: EDSalesSummaryRow[]
     total: { base: number; bonus: number }
     snapshottedEmployeeIds: number[]
+    // The returns couldn't be checked with Vmedis just now: the records show
+    // the last checked values.
+    returnsUnchecked: boolean
 }
 
 export interface EDSaleCandidate {
@@ -76,6 +88,10 @@ export interface EDSaleCandidate {
     bonus: number
     salesman: string
     cashier: string
+    // How much of the line came back so far; null when unknown.
+    returnedAmount: number | null
+    // All of it came back: it can't be recorded.
+    fullyReturned: boolean
     recipient: EmployeeRef | null
     recipientSource: "salesman" | "cashier" | ""
     alreadyRecorded: boolean
@@ -124,6 +140,12 @@ function toRecord(r: Record<string, unknown>): EDSale {
         discount: num(r.discount),
         base: num(r.base),
         bonusRate: num(r.bonusRate),
+        returnedAmount: num(r.returnedAmount),
+        returnedBase: num(r.returnedBase),
+        // From an HRIS without returns, the bonus is paid on the base.
+        effectiveBase: r.effectiveBase === undefined ? num(r.base) : num(r.effectiveBase),
+        returnsCheckedAt: (r.returnsCheckedAt as string | null) ?? null,
+        returnedAfterSnapshot: Boolean(r.returnedAfterSnapshot),
         bonus: num(r.bonus),
         recipientChangedByEmail: (r.recipientChangedByEmail as string | null) ?? null,
     }
@@ -144,6 +166,7 @@ function toMonth(raw: Record<string, unknown>): EDSalesMonth {
         })),
         total: { base: num(total.base), bonus: num(total.bonus) },
         snapshottedEmployeeIds: (raw.snapshottedEmployeeIds ?? []) as number[],
+        returnsUnchecked: Boolean(raw.returnsUnchecked),
     }
 }
 
@@ -157,6 +180,8 @@ function toCandidates(raw: Record<string, unknown>): EDSaleCandidates {
             discount: num(l.discount),
             base: num(l.base),
             bonus: num(l.bonus),
+            returnedAmount: l.returnedAmount == null ? null : num(l.returnedAmount),
+            fullyReturned: Boolean(l.fullyReturned),
         })),
         lockedMonths: (raw.lockedMonths ?? []) as EDSaleCandidates["lockedMonths"],
     }

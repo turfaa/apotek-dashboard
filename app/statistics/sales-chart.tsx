@@ -42,7 +42,10 @@ export function SalesChart({
     const values = summary.buckets.map((b) => bucketValue(b, metric))
     const per = summary.unit === "hour" ? "per jam" : "per hari"
     const description = `${metricName} ${per}: ${labels
-        .map((label, i) => `${label} ${format(values[i])}`)
+        .map((label, i) => {
+            const value = values[i]
+            return `${label} ${value === null ? "—" : format(value)}`
+        })
         .join(", ")}`
 
     if (values.length === 0) {
@@ -65,7 +68,10 @@ export function SalesChart({
                             label: metricName,
                             data: values,
                             backgroundColor: BAR_COLOR,
-                            borderRadius: { topLeft: 8, topRight: 8 },
+                            // Rounds the bar's end: the top, or the bottom of
+                            // a negative net bar.
+                            borderRadius: 8,
+                            borderSkipped: "start",
                             maxBarThickness: 72,
                         },
                     ],

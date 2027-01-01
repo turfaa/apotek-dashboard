@@ -22,6 +22,8 @@ interface MetricInfo {
 
 const metrics: MetricInfo[] = [
     { metric: "amount", name: "Nominal penjualan", format: rupiah.format },
+    // Sales minus the returns made in the range (Retur Penjualan FR-14).
+    { metric: "net", name: "Penjualan bersih", format: rupiah.format },
     {
         metric: "count",
         name: "Banyak penjualan",
@@ -34,8 +36,9 @@ const metrics: MetricInfo[] = [
     },
 ]
 
-// Ringkasan (FR-16): three totals above one chart; choosing a total switches
-// the chart. The daily table is below it, without tabs.
+// Ringkasan (FR-16): the totals above one chart; choosing a total switches
+// the chart. The daily table is below it, without tabs. Nominal penjualan,
+// before returns, stays the first and default total.
 export default function ClientSide(): React.ReactElement {
     const { data, error, isLoading, retry } = useSalesStatistics()
     const [selected, setSelected] = useState<SalesMetric>("amount")
@@ -60,8 +63,9 @@ export default function ClientSide(): React.ReactElement {
     }
 
     const summary = summarizeSales(data.history, data.dailyHistory)
-    const totals: Record<SalesMetric, number> = {
+    const totals: Record<SalesMetric, number | null> = {
         amount: summary.amount,
+        net: summary.net,
         count: summary.count,
         average: summary.average,
     }
@@ -93,24 +97,37 @@ export default function ClientSide(): React.ReactElement {
                                     {m.name}
                                 </span>
                                 <span className="truncate text-2xl font-semibold tracking-tight tabular-nums md:text-[28px]">
-                                    {m.format(totals[m.metric])}
+                                    {formatTotal(m, totals[m.metric])}
                                 </span>
+                                {m.metric === "net" && summary.returns !== null && (
+                                    <span className="text-sm text-muted-foreground tabular-nums">
+                                        Retur {rupiah.format(summary.returns)}
+                                    </span>
+                                )}
                             </button>
                         )
                     })}
                 </div>
 
-                <SalesChart
-                    summary={summary}
-                    metric={current.metric}
-                    metricName={current.name}
-                    format={current.format}
-                    formatShort={(v) =>
-                        current.metric === "count"
-                            ? v.toLocaleString("id-ID")
-                            : shortNumber(v)
-                    }
-                />
+                {current.metric === "net" && summary.net === null ? (
+                    <p className="px-6 py-16 text-center text-muted-foreground">
+                        Data retur penjualan baru ada sejak 1 Januari 2026.
+                        Pilih rentang mulai tanggal itu untuk melihat
+                        penjualan bersih.
+                    </p>
+                ) : (
+                    <SalesChart
+                        summary={summary}
+                        metric={current.metric}
+                        metricName={current.name}
+                        format={current.format}
+                        formatShort={(v) =>
+                            current.metric === "count"
+                                ? v.toLocaleString("id-ID")
+                                : shortNumber(v)
+                        }
+                    />
+                )}
 
                 {summary.lastUpdated && (
                     <p className="border-t px-5 py-3 text-sm text-muted-foreground">
@@ -126,6 +143,11 @@ export default function ClientSide(): React.ReactElement {
             </section>
         </div>
     )
+}
+
+// formatTotal shows an unknown total (net sales before 2026) as "—".
+function formatTotal(m: MetricInfo, value: number | null): string {
+    return value === null ? "—" : m.format(value)
 }
 
 function ClientSideFallback(): React.ReactElement {

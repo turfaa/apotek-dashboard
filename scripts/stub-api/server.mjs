@@ -456,9 +456,16 @@ const hourlySales = [
     [21, 0, 0],
 ]
 
+// Returns made per hour, cumulative like sales: one at 10.00 and one at
+// 18.00, a quiet hour, so its net bar is below zero.
+const hourlyReturns = { 10: 45000, 18: 20000 }
+// The first date whose returns are copied, as the backend's sale_returns.since.
+const returnsSince = "2026-01-01"
+
 // Like the backend: history is cumulative within each day, pulled hourly, and
 // dailyHistory has one entry per day with the day's totals. Days differ a
-// little so a multi-day chart isn't flat.
+// little so a multi-day chart isn't flat. Returns are null before
+// returnsSince.
 const salesStatistics = (_m, _b, q) => {
     const from = q.get("from") ?? ymd(now)
     const to = q.get("to") ?? from
@@ -469,11 +476,18 @@ const salesStatistics = (_m, _b, q) => {
         const factor = 1 + (i % 3) / 10
         let totalSales = 0
         let numberOfSales = 0
+        const covered = ymd(day) >= returnsSince
+        let totalReturns = covered ? 0 : null
+        let numberOfReturns = covered ? 0 : null
         for (const [hour, sales, count] of hourlySales) {
             totalSales += Math.round(sales * factor)
             numberOfSales += Math.round(count * factor)
+            if (covered && hourlyReturns[hour]) {
+                totalReturns += hourlyReturns[hour]
+                numberOfReturns += 1
+            }
             const pulledAt = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour)
-            history.push({ pulledAt: iso(pulledAt), totalSales, numberOfSales })
+            history.push({ pulledAt: iso(pulledAt), totalSales, numberOfSales, totalReturns, numberOfReturns })
         }
         dailyHistory.push(history[history.length - 1])
     }
@@ -1517,7 +1531,20 @@ const vmedis = [
     ["GET", /^\/v1\/procurements\/dump$/, () => dumpAnswer(dumps.procurements)],
     ["POST", /^\/v1\/procurements\/dump$/, (_m, _b, q) => startDump(dumps.procurements, q)],
     ["DELETE", /^\/v1\/procurements\/dump$/, () => stopDump(dumps.procurements)],
-    ["GET", /^\/v1\/sales\/drugs$/, () => ({ drugs: drugsV1.map((drug, i) => ({ drug, occurrences: 3 + i, totalAmount: 50000 * (i + 1) })) })],
+    // The first drug was returned once in the range; returns are null for a
+    // range starting before returnsSince.
+    ["GET", /^\/v1\/sales\/drugs$/, (_m, _b, q) => {
+        const covered = (q.get("from") ?? ymd(now)) >= returnsSince
+        return {
+            drugs: drugsV1.map((drug, i) => ({
+                drug,
+                occurrences: 3 + i,
+                totalAmount: 50000 * (i + 1),
+                returnOccurrences: covered ? (i === 0 ? 1 : 0) : null,
+                returnAmount: covered ? (i === 0 ? 20000 : 0) : null,
+            })),
+        }
+    }],
     ["GET", /^\/v2\/sales\/drugs\/[^/]+\/last$/, () => table(["Tanggal", "Jumlah", "Harga"], [[ymd(daysAgo(1)), "2 Strip", "Rp 11.000"]])],
     ["GET", /^\/v2\/procurements\/drugs\/[^/]+\/last$/, () => table(["Tanggal", "Supplier", "Jumlah"], [[ymd(daysAgo(7)), "PT Sumber Sehat", "5 Box"]])],
     ["GET", /^\/v2\/sales\/invoices$/, listSaleInvoices],
@@ -1670,17 +1697,20 @@ const nextMonth = (month) => {
 }
 // Months whose salary is snapshotted, per employee: the month of Budi's
 // recent sale and Citra's January 2025.
-const edLockedMonths = new Map([[2, [monthOf(recentAgo(2))]], [3, ["2025-01"]], [1, ["2024-12"]]])
+// Budi's February 2025 is snapshotted too, for a return after it.
+const edLockedMonths = new Map([[2, [monthOf(recentAgo(2)), "2025-02"]], [3, ["2025-01"]], [1, ["2024-12"]]])
 const edSalaryMonth = (employeeID, saleMonth) => {
     let month = saleMonth
     while ((edLockedMonths.get(employeeID) ?? []).includes(month)) month = nextMonth(month)
     return month
 }
 
-// Discounted sale lines, as the Vmedis proxy has them.
-const edLine = (invoiceNumber, idInSale, soldAt, drugName, amount, unitPrice, discount, salesman, cashier) => ({
+// Discounted sale lines, as the Vmedis proxy has them, with what came back
+// of them (Retur Penjualan): returnedAmount and returnedTotal.
+const edLine = (invoiceNumber, idInSale, soldAt, drugName, amount, unitPrice, discount, salesman, cashier, returnedAmount = 0, returnedTotal = 0) => ({
     invoiceNumber, idInSale, soldAt: iso(soldAt), drugCode: `ED${idInSale}${invoiceNumber.slice(-3)}`, drugName,
     batch: `B-${idInSale}${invoiceNumber.slice(-2)}`, amount, unit: "Strip", unitPrice, discount, salesman, cashier,
+    returnedAmount, returnedTotal,
 })
 const edSaleLines = [
     edLine("INV/STUB/0001", 1, recentAgo(1), "Obat Contoh A 500 mg", 2, 20000, 10000, "Andi Sales", "kasir.andi"),
@@ -1695,6 +1725,13 @@ const edSaleLines = [
     edLine("INV/2412/0201", 1, new Date("2024-12-20T03:00:00Z"), "Obat Contoh G Krim", 1, 40000, 20000, "Andi Sales", "kasir.andi"),
     edLine("INV/2501/0301", 2, new Date("2025-01-15T07:30:00Z"), "Obat Contoh H Sirup", 1, 30000, 6000, "", "kasir.budi"),
     edLine("INV/2501/0401", 1, new Date("2025-01-08T02:00:00Z"), "Obat Contoh I Salep", 2, 25000, 10000, "Sales Lama", "kasir.andi"),
+    // Returned: one in full (can't be recorded), one in part.
+    edLine("INV/STUB/0008", 1, recentAgo(1), "Obat Contoh L Sirup", 1, 30000, 3000, "Andi Sales", "kasir.andi", 1, 27000),
+    edLine("INV/STUB/0009", 1, recentAgo(2), "Obat Contoh M Tablet", 4, 10000, 4000, "Andi Sales", "kasir.andi", 1, 9000),
+    // February 2025: Andi's line came back in part; Budi's came back after
+    // his February salary was snapshotted.
+    edLine("INV/2502/0501", 1, new Date("2025-02-05T03:00:00Z"), "Obat Contoh N Kapsul", 4, 10000, 4000, "Andi Sales", "kasir.andi", 1, 9000),
+    edLine("INV/2502/0601", 1, new Date("2025-02-06T03:00:00Z"), "Obat Contoh O Salep", 2, 20000, 4000, "", "kasir.budi"),
 ]
 const edBase = (l) => l.unitPrice * l.amount - l.discount
 const edRecipient = (l) => {
@@ -1713,6 +1750,7 @@ const edSales = []
 // A fixture recorded before its month was snapshotted gives its salary month.
 function recordEDSale(line, employee, source, actor, createdAt = now, salaryMonth = undefined) {
     const base = edBase(line)
+    const effective = Math.max(base - line.returnedTotal, 0)
     const saleMonth = monthOf(line.soldAt)
     const record = {
         id: nextEDSaleID++, employee: ref(employee), recipientSource: source,
@@ -1720,7 +1758,9 @@ function recordEDSale(line, employee, source, actor, createdAt = now, salaryMont
         saleMonth, salaryMonth: salaryMonth ?? edSalaryMonth(employee.id, saleMonth),
         drugCode: line.drugCode, drugName: line.drugName, batch: line.batch,
         amount: String(line.amount), unit: line.unit, unitPrice: String(line.unitPrice), discount: String(line.discount),
-        base: String(base), bonusRate: String(ED_RATE), bonus: String(Math.ceil(base * ED_RATE)),
+        base: String(base), bonusRate: String(ED_RATE), bonus: String(Math.ceil(effective * ED_RATE)),
+        returnedAmount: String(line.returnedAmount), returnedBase: String(line.returnedTotal), effectiveBase: String(effective),
+        returnsCheckedAt: iso(now), returnedAfterSnapshot: false,
         vmedisSalesman: line.salesman, vmedisCashier: line.cashier,
         createdByEmail: actor.email, createdByName: actor.name, createdAt: iso(createdAt),
         recipientChangedByEmail: null, deleted: false,
@@ -1740,6 +1780,9 @@ recordEDSale(edLineByKey("INV/2412/0201", 1), employees[0], "salesman", stubActo
 recordEDSale(edLineByKey("INV/2501/0301", 2), employees[1], "cashier", stubActor, new Date("2025-01-15T08:00:00Z"))
 // Citra's January 2025 salary is snapshotted: locked.
 recordEDSale(edLineByKey("INV/2501/0401", 1), employees[2], "manual", stubActor, new Date("2025-01-08T03:00:00Z"), "2025-01")
+recordEDSale(edLineByKey("INV/2502/0501", 1), employees[0], "salesman", stubActor, new Date("2025-02-05T04:00:00Z"))
+// Its salary was snapshotted before the return: the bonus stays as paid.
+recordEDSale(edLineByKey("INV/2502/0601", 1), employees[1], "cashier", stubActor, new Date("2025-02-06T04:00:00Z"), "2025-02").returnedAfterSnapshot = true
 
 const edError = (status, code, message, invoiceNumber) => raw(status, {}, { code, message, ...(invoiceNumber ? { invoiceNumber } : {}) })
 const edActorOf = (headers) => headers["x-email"]
@@ -1753,7 +1796,7 @@ function listEDSales(_m, _b, q) {
     for (const r of records) {
         const row = byEmployee.get(r.employee.id) ?? { employee: r.employee, lines: 0, base: 0, bonus: 0 }
         row.lines++
-        row.base += Number(r.base)
+        row.base += Number(r.effectiveBase)
         row.bonus += Number(r.bonus)
         byEmployee.set(r.employee.id, row)
     }
@@ -1765,6 +1808,8 @@ function listEDSales(_m, _b, q) {
         month, rate: String(ED_RATE), records, summary,
         total: { base: String(summary.reduce((t, s) => t + Number(s.base), 0)), bonus: String(summary.reduce((t, s) => t + Number(s.bonus), 0)) },
         snapshottedEmployeeIds: snapshotted,
+        // March 2025 plays the proxy being down: returns couldn't be checked.
+        returnsUnchecked: month === "2025-03",
     }
 }
 
@@ -1785,6 +1830,7 @@ function edCandidates(_m, _b, q) {
             return {
                 ...l, amount: String(l.amount), unitPrice: String(l.unitPrice), discount: String(l.discount),
                 base: String(edBase(l)), bonus: String(Math.ceil(edBase(l) * ED_RATE)),
+                returnedAmount: String(l.returnedAmount), fullyReturned: l.returnedAmount >= l.amount,
                 recipient: recipient ? ref(recipient.employee) : null, recipientSource: recipient?.source ?? "",
                 alreadyRecorded: edActive().some((r) => r.invoiceNumber === l.invoiceNumber && r.idInSale === l.idInSale),
                 saleMonth, salaryMonth: recipient ? edSalaryMonth(recipient.employee.id, saleMonth) : saleMonth,
@@ -1808,6 +1854,9 @@ function createEDSales(_m, body, _q, headers) {
         if (!line) return edError(400, "line_not_found", "Baris penjualan tidak ditemukan.", l.invoiceNumber)
         if (edActive().some((r) => r.invoiceNumber === line.invoiceNumber && r.idInSale === line.idInSale)) {
             return edError(409, "already_recorded", `Faktur ${line.invoiceNumber} sudah dicatat.`, l.invoiceNumber)
+        }
+        if (line.returnedAmount >= line.amount) {
+            return edError(400, "fully_returned", `Faktur ${line.invoiceNumber}: barang sudah diretur semua.`, l.invoiceNumber)
         }
         const resolved = edRecipient(line)
         if (resolved && l.employeeId) return edError(400, "recipient_resolved", "Penerima bonus sudah ditentukan dari Vmedis.", l.invoiceNumber)

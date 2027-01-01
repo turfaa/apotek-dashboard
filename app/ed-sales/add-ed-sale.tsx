@@ -473,21 +473,24 @@ function CandidateRow({
 }): React.ReactElement {
     const id = `ed-candidate-${c.idInSale}-${c.invoiceNumber.replace(/[^A-Za-z0-9]/g, "-")}`
     const rolled = salaryMonth !== null && salaryMonth !== c.saleMonth
+    // A line recorded already, or that came back in full, can't be picked.
+    const unavailable = c.alreadyRecorded || c.fullyReturned
+    const partlyReturned = !c.fullyReturned && c.returnedAmount !== null && c.returnedAmount > 0
 
     return (
         <li
             className={cn(
                 "rounded-xl border px-3 py-2.5 text-sm",
                 ticked && "border-primary bg-muted/50",
-                c.alreadyRecorded && "opacity-60",
+                unavailable && "opacity-60",
             )}
         >
-            <label htmlFor={id} className={cn("flex gap-3", !c.alreadyRecorded && "cursor-pointer")}>
+            <label htmlFor={id} className={cn("flex gap-3", !unavailable && "cursor-pointer")}>
                 <Checkbox
                     id={id}
                     className="mt-0.5 size-5"
                     checked={ticked}
-                    disabled={c.alreadyRecorded || disabled}
+                    disabled={unavailable || disabled}
                     onCheckedChange={(next) => onTick(next === true)}
                 />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -503,8 +506,15 @@ function CandidateRow({
                         {dayLabel(c.soldAt)} {timeLabel(c.soldAt)} · {c.invoiceNumber}
                         {c.batch && ` · Batch ${c.batch}`}
                     </span>
+                    {partlyReturned && (
+                        <span className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                            Diretur {c.returnedAmount?.toLocaleString("id-ID")} {c.unit}: bonus dihitung dari sisanya
+                        </span>
+                    )}
                     {c.alreadyRecorded ? (
                         <span className="text-xs font-medium">Sudah dicatat</span>
+                    ) : c.fullyReturned ? (
+                        <span className="text-xs font-medium">Sudah diretur semua: tidak bisa dicatat</span>
                     ) : c.recipient !== null ? (
                         <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
                             <span className="rounded-full bg-secondary px-2 py-0.5 font-medium">
